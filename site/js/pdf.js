@@ -138,11 +138,14 @@ function chartEspecies(d, titulo, larguraMm) {
 }
 
 // ---------------------------------------------------------------- vírgula decimal
+/** Célula com texto do usuário, que a conversão para vírgula decimal não deve tocar. */
+const lit = (t) => ({ text: t === null || t === undefined ? "" : String(t), _literal: true });
 /** Troca o ponto decimal por vírgula em todos os textos e gráficos do PDF. */
 function emPortugues(no) {
   if (typeof no === "string") return decimalBR(no);
   if (Array.isArray(no)) return no.map(emPortugues);
   if (no && typeof no === "object") {
+    if (no._literal) return no; // texto do usuário (código, nome, bairro): não converte
     const out = {};
     for (const [k, v] of Object.entries(no)) {
       if (k === "svg") out[k] = textoBR(v);
@@ -226,7 +229,7 @@ function secaoFatores(c, f) {
       c.push(P([{ text: r.rotulo, bold: true }, `  ·  ${pTexto(r.p)} (qui-quadrado, ${r.gl} gl)`], "body"), esp(0.8));
       const fr = (x, a, b) => (x === undefined ? "—" : `${n2(x)} (${n2(a)}–${n2(b)})`);
       c.push(tabelaPdf(["Categoria", "n", "Positivos", "Prevalência (IC 95%)", "RP bruta", "OR bruta", ...(temAj ? ["OR ajustada"] : [])],
-        r.niveis.map((x) => [x.nivel, x.n, x.k, `${pctBR(x.prev)} (${icBR(x.ic95_inf, x.ic95_sup)})`,
+        r.niveis.map((x) => [lit(x.nivel), x.n, x.k, `${pctBR(x.prev)} (${icBR(x.ic95_inf, x.ic95_sup)})`,
           x.referencia ? "ref." : fr(x.rp, x.rp_inf, x.rp_sup), x.referencia ? "ref." : fr(x.or, x.or_inf, x.or_sup),
           ...(temAj ? [x.referencia ? "ref." : fr(x.or_aj, x.or_aj_inf, x.or_aj_sup)] : [])]),
         [30, 12, 16, 32, 28, 28, ...(temAj ? [28] : [])]), esp(1.5));
@@ -452,7 +455,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
       const rot = { bairro: "Bairro", municipio: "Município", uf: "UF" };
       c.push(h3(`Por ${nivel}`));
       c.push(tabelaPdf([...cols.map((x) => rot[x]), "Pacientes", "Positivos", "Prevalência %", "IC 95%"],
-        d.map((r) => [...cols.map((x) => r[x]), r.n_pacientes, r.n_positivos, pyF(r.prevalencia), icTexto(r.ic95_inf, r.ic95_sup)]),
+        d.map((r) => [...cols.map((x) => lit(r[x])), r.n_pacientes, r.n_positivos, pyF(r.prevalencia), icTexto(r.ic95_inf, r.ic95_sup)]),
         [...larg, 18, 18, 22, 24]));
       if (d.length < todosT.length) {
         c.push(esp(1), P(`${todosT.length - d.length} bairro(s) com menos de ${bairroMin} pacientes não aparecem aqui; a lista completa está no relatório em Excel (aba Prevalencia_Bairro).`, "small"));
@@ -598,7 +601,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
     c.push(esp(2));
     const base = [...m.por_paciente].sort((a, b) => (a.id_paciente < b.id_paciente ? -1 : a.id_paciente > b.id_paciente ? 1 : 0));
     c.push(tabelaPdf(["ID", "Nome", "Amostragem", "Espécies"],
-      base.slice(0, 30).map((r) => [r.id_paciente, r.nome_paciente, r.categoria_amostragem, r.especies_str]), [22, 42, 42, 54]));
+      base.slice(0, 30).map((r) => [lit(r.id_paciente), lit(r.nome_paciente), r.categoria_amostragem, r.especies_str]), [22, 42, 42, 54]));
     if (base.length > 30) c.push(esp(2), P(`… e mais ${base.length - 30} pacientes. Veja a lista completa no Excel exportado.`, "small"));
   }
 

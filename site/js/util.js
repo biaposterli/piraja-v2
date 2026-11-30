@@ -200,6 +200,16 @@ export function esc(s) {
 }
 
 /**
+ * Texto do usuário (código do paciente, nome, bairro, categoria) escapado para
+ * HTML/SVG com o ponto entre algarismos como entidade (&#46;): aparece igual,
+ * mas a conversão para vírgula decimal (textoBR) não o altera. "2024.015"
+ * continua "2024.015".
+ */
+export function literal(s) {
+  return esc(s).replace(/(\d)\.(?=\d)/g, "$1&#46;");
+}
+
+/**
  * Vírgula decimal num texto já formatado: "55.7%" -> "55,7%", "p = 0.748" -> "p = 0,748".
  * Só troca o ponto entre dois algarismos quando não forma um milhar ("1.200") —
  * o site não usa ponto de milhar em números calculados.

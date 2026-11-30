@@ -2,7 +2,7 @@
 // linguagem simples, grupos de parasitos e faixas de decisão, intensidade,
 // métodos pelo que cada um procura e fatores associados.
 
-import { esc, nomeCientificoHtml } from "./util.js";
+import { esc, nomeCientificoHtml, literal } from "./util.js";
 import { tabela } from "./tabelas.js";
 import { secaoTitulo, subTitulo, info, expansivel } from "./relatorio.js";
 import { n1, n2, pctBR, icBR, pBR, pTexto, ROTULO_ALVO } from "./vigilancia.js";
@@ -169,10 +169,10 @@ function tabelaVariavel(r, temAjuste) {
     or: x.referencia ? "referência" : fmtRazao(x.or, x.or_inf, x.or_sup) + (x.corrigida ? "*" : ""),
     oraj: x.referencia ? "referência" : fmtRazao(x.or_aj, x.or_aj_inf, x.or_aj_sup),
   }));
-  const cols = [{ k: "nivel", t: r.rotulo }, { k: "n", t: "Pacientes", tipo: "int" }, { k: "k", t: "Positivos", tipo: "int" },
+  const cols = [{ k: "nivel", t: r.rotulo, literal: true }, { k: "n", t: "Pacientes", tipo: "int" }, { k: "k", t: "Positivos", tipo: "int" },
     { k: "prev", t: "Prevalência (IC 95%)" }, { k: "rp", t: "RP bruta (IC 95%)", fmt: (x) => x },
     { k: "or", t: "OR bruta (IC 95%)" }, ...(temAjuste ? [{ k: "oraj", t: "OR ajustada (IC 95%)" }] : [])];
-  return `<div class="pj-fator">` + `<div class="pj-secao-sub">${esc(r.rotulo)} <span class="pj-p">${pTexto(r.p)} (qui-quadrado, ${r.gl} gl)</span></div>` +
+  return `<div class="pj-fator">` + `<div class="pj-secao-sub">${literal(r.rotulo)} <span class="pj-p">${pTexto(r.p)} (qui-quadrado, ${r.gl} gl)</span></div>` +
     tabela(cols, linhas, { ordenavel: false }) +
     (r.cautela ? `<div class="pj-legenda">Algumas categorias têm poucos pacientes (frequência esperada &lt; 5): leia o p-valor com cautela.</div>` : "") + `</div>`;
 }
@@ -192,7 +192,7 @@ export function abaFatores(v) {
     const sig = [];
     for (const r of d.variaveis) for (const x of r.niveis) {
       if (!x.referencia && x.rp_inf !== undefined && (x.rp_inf > 1 || x.rp_sup < 1)) {
-        sig.push(`${esc(r.rotulo)} = <b>${esc(x.nivel)}</b>: prevalência ${x.rp > 1 ? `${n2(x.rp)} vez(es) maior` : `${n1(100 * (1 - x.rp))}% menor`} que em “${esc(r.referencia)}” (RP ${n2(x.rp)}; IC 95% ${n2(x.rp_inf)}–${n2(x.rp_sup)})`);
+        sig.push(`${literal(r.rotulo)} = <b>${literal(x.nivel)}</b>: prevalência ${x.rp > 1 ? `${n2(x.rp)} vez(es) maior` : `${n1(100 * (1 - x.rp))}% menor`} que em “${literal(r.referencia)}” (RP ${n2(x.rp)}; IC 95% ${n2(x.rp_inf)}–${n2(x.rp_sup)})`);
       }
     }
     html = html.replace("</p>", "</p>" + (sig.length

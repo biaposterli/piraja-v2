@@ -13,7 +13,7 @@
 //     bruta e razão de chances ajustada por regressão logística;
 //   · textos em linguagem simples para três públicos.
 
-import { wilsonCi, parseResultCell, stdStatus, categoriaDe, RE_OPG } from "./engine.js";
+import { wilsonCi, parseResultCell, stdStatus, categoriaDe, normColeta, aplicarLimiteAmostras, RE_OPG } from "./engine.js";
 import { normText, semAcento, erfc, chaveTexto, isNulo, pyStr } from "./util.js";
 import { faixas, nomesDoPreset } from "./idade.js";
 
@@ -314,9 +314,11 @@ function analisarIntensidade(m, df) {
   if (!kk || !df) return null;
   const [col, nm, statusKey] = kk;
   const cfg = m.config;
-  const porId = new Map(); // id -> [{ especies:Set, opg: Map }]
+  // mesmas coletas que o motor usou: respeita o limite de amostras por paciente (P1..Pn)
+  const linhas = cfg && cfg.n_amostras ? aplicarLimiteAmostras(df, cfg.n_amostras).rows : df.rows;
+  const porId = new Map(); // id -> Map(coleta -> { especies:Set, opg: Map })
   let celulasComOpg = 0;
-  for (const row of df.rows) {
+  for (const row of linhas) {
     const id = normText(row.id_paciente);
     if (id === null) continue;
     if (stdStatus(row[statusKey]) !== "Entregue") continue;
@@ -324,9 +326,17 @@ function analisarIntensidade(m, df) {
     if (label === null || label === "Não realizado" || label === "Amostra insuficiente") continue;
     const opg = positivo ? lerOpgCelula(row[col], cfg) : new Map();
     if (opg.size) celulasComOpg++;
-    if (!porId.has(id)) porId.set(id, []);
-    porId.get(id).push({ especies: new Set(positivo ? especies : []), opg });
+    if (!porId.has(id)) porId.set(id, new Map());
+    // linha repetida da mesma coleta conta uma vez só (como no motor): junta espécies e fica com o maior OPG
+    const chave = normColeta(row.coleta) || `__linha_${row._idx}`;
+    const atual = porId.get(id).get(chave);
+    if (!atual) porId.get(id).set(chave, { especies: new Set(positivo ? especies : []), opg });
+    else {
+      if (positivo) for (const e of especies) atual.especies.add(e);
+      for (const [e, x] of opg) atual.opg.set(e, Math.max(x, atual.opg.get(e) ?? 0));
+    }
   }
+  for (const [id, mapa] of porId) porId.set(id, [...mapa.values()]);
   const base = (m.analisavel || []).filter((r) => r.metodos?.[nm] && conc(r.metodos[nm].status));
   const nBase = base.length;
   const resultado = [];
@@ -417,9 +427,9 @@ const rotuloColuna = (c) => {
 };
 
 /** Variáveis candidatas: colunas extras com 2 a 8 categorias por paciente. */
-function variaveisCandidatas(m, df, idade) {
+function variaveisCandidatas(m, df, idade, ignorar = []) {
   if (!df) return [];
-  const metodosCols = new Set(m.metodos_ativos.map((x) => x[0]));
+  const metodosCols = new Set([...m.metodos_ativos.map((x) => x[0]), ...ignorar.filter(Boolean)]);
   const cols = df.columns.filter((c) => !COLS_FIXAS.has(c) && !metodosCols.has(c) && !c.startsWith("metodo_") && !c.startsWith("_"));
   const vars = [];
   for (const c of cols) {
@@ -612,8 +622,8 @@ function analisarDesfecho(m, vars, d) {
   return { desfecho: d, n: base.length, k: kTot, prev: pct(kTot, base.length), variaveis: resultado, ajustado };
 }
 
-function analisarFatores(m, df, idade) {
-  const vars = variaveisCandidatas(m, df, idade);
+function analisarFatores(m, df, idade, ignorar) {
+  const vars = variaveisCandidatas(m, df, idade, ignorar);
   if (!vars.length) return null;
   const temLamina = m.metodos_ativos.some((x) => x[3] === "lamina");
   const temFezes = m.metodos_ativos.some((x) => x[3] === "fecal");
@@ -725,11 +735,12 @@ function textoPesquisa(m, v) {
 
 // ---------------------------------------------------------------- entrada
 /** metrics (+ df e idade opcionais) -> leitura de vigilância completa. */
-export function analisarVigilancia(m, df = null, idade = null) {
+/** colunasMetodo: todas as colunas de método da configuração (inclusive as desmarcadas), que nunca viram "fator". */
+export function analisarVigilancia(m, df = null, idade = null, colunasMetodo = []) {
   const v = { grupos: analisarGrupos(m), cobertura: analisarCobertura(m), metodos: null, intensidade: null, fatores: null };
   try { v.metodos = analisarMetodos(m); } catch (e) { console.error(e); }
   try { v.intensidade = analisarIntensidade(m, df); } catch (e) { console.error(e); }
-  try { v.fatores = analisarFatores(m, df, idade); } catch (e) { console.error(e); }
+  try { v.fatores = analisarFatores(m, df, idade, colunasMetodo); } catch (e) { console.error(e); }
   v.textos = { comunidade: textoComunidade(m, v, idade), gestao: textoGestao(m, v), pesquisa: textoPesquisa(m, v) };
   return v;
 }
