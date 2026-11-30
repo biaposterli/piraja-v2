@@ -1,6 +1,6 @@
 // Tabelas HTML do relatório (cabeçalho fixo, rolagem e ordenação por coluna).
 
-import { esc, cmpStr, textoBR } from "./util.js";
+import { esc, cmpStr, textoBR, literal } from "./util.js";
 
 const registro = new Map();
 let seq = 0;
@@ -41,7 +41,7 @@ export function formatar(v, c) {
       return `<span class="pj-chip ${cl}">${esc(v)}</span>`;
     }
     case "status": return esc({ positivo: "Positivo", negativo: "Negativo", inconclusivo: "Inconclusivo" }[v] || v);
-    default: return esc(v);
+    default: return c.literal ? literal(v) : esc(v);
   }
 }
 

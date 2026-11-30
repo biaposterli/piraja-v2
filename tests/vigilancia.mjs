@@ -20,7 +20,8 @@ const { prepararPlanilha, estadoInicialConfig, analisar } = await import("../sit
 const { analisarVigilancia, faixaDe, REF_GEO, REF_ESQ, qui2P } = await import("../site/js/vigilancia.js");
 const { parseResultCellRaw } = await import("../site/js/engine.js");
 const { lerIdades, presetAutomatico } = await import("../site/js/idade.js");
-const { decimalBR, textoBR, partesNome } = await import("../site/js/util.js");
+const { decimalBR, textoBR, partesNome, literal } = await import("../site/js/util.js");
+const { computeMetrics, novaConfig } = await import("../site/js/engine.js");
 
 let falhas = 0;
 const ok = (c, msg) => { if (!c) { falhas++; console.log("FALHOU:", msg); } };
@@ -35,6 +36,21 @@ ok(decimalBR("55.7% (IC 52.9–58.5)") === "55,7% (IC 52,9–58,5)", "vírgula d
 ok(textoBR('<rect x="12.5"/><text>3.4%</text>') === '<rect x="12.5"/><text>3,4%</text>', "textoBR não mexe em atributos");
 ok(partesNome("Taenia sp.").map((p) => p.it).join() === "true,false,false", "itálico de Taenia sp.");
 ok(partesNome("Ancilostomídeos")[0].it === false, "Ancilostomídeos sem itálico");
+ok(textoBR(`<td>${literal("2024.015")}</td><td>3.4</td>`) === "<td>2024&#46;015</td><td>3,4</td>", "código do paciente não vira vírgula");
+
+// intensidade: respeita o limite de amostras e não conta linha repetida duas vezes
+{
+  const linhas = [];
+  for (let i = 0; i < 25; i++) for (const [c, x] of [["P1", 1000], ["P2", 9000]]) {
+    linhas.push({ id_paciente: `A${i}`, coleta: c, nome_paciente: "x", status_amostra: "Entregue", metodo_kato_katz: i ? "-" : `Ascaris lumbricoides (${x})` });
+  }
+  linhas.push({ id_paciente: "A0", coleta: "P1", nome_paciente: "x", status_amostra: "Entregue", metodo_kato_katz: "Ascaris lumbricoides (1000)" });
+  const df = { columns: ["id_paciente", "coleta", "nome_paciente", "status_amostra", "metodo_kato_katz"], rows: linhas.map((r, i) => ({ ...r, _idx: i })) };
+  const todas = analisarVigilancia(computeMetrics(df, novaConfig()), df).intensidade.especies[0];
+  const so1 = analisarVigilancia(computeMetrics(df, novaConfig({ n_amostras: 1 })), df).intensidade.especies[0];
+  ok(todas.moderada === 1 && todas.mediana === 5000, "OPG médio de P1 e P2 (linha repetida ignorada)");
+  ok(so1.leve === 1 && so1.mediana === 1000, "com 1 amostra por paciente, só a P1 entra no OPG");
+}
 
 // faixas
 ok(faixaDe(REF_GEO, 10.9, 9.2, 12.8).indice === 0 && faixaDe(REF_GEO, 10.9, 9.2, 12.8).firme, "geo < 20%");

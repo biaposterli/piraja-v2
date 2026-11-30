@@ -1,6 +1,6 @@
 // Passo 04 — relatório na tela (mesmas seções e textos do app original).
 
-import { esc, textoBR, nomeCientificoHtml } from "./util.js";
+import { esc, textoBR, nomeCientificoHtml, literal } from "./util.js";
 import { tabela, comIC, textoIC } from "./tabelas.js";
 import { COR, COR_CATEGORIA, graficoEspecies, graficoTodos, colunas, barrasH, linha, funil, pontosIC } from "./graficos.js";
 import { analisarIdade } from "./idade.js";
@@ -178,7 +178,7 @@ function abaGeral(m, vig = null) {
     h += `<div class="pj-secao">` + secaoTitulo("Prevalência por território (moradia)",
       "Pacientes com resultado conclusivo, agrupados pelo bairro e município onde moram. Positivo = qualquer parasito em qualquer tipo de amostra (mesma base da prevalência combinada). IC95% pelo método de Wilson.");
     const colsT = (nivel) => [
-      ...(nivel === "bairro" ? [{ k: "bairro", t: "Bairro" }] : []), { k: "municipio", t: "Município" }, { k: "uf", t: "UF" },
+      ...(nivel === "bairro" ? [{ k: "bairro", t: "Bairro", literal: true }] : []), { k: "municipio", t: "Município", literal: true }, { k: "uf", t: "UF" },
       { k: "n_pacientes", t: "Pacientes", tipo: "int" }, { k: "n_positivos", t: "Positivos", tipo: "int" },
       { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "ic", t: "IC 95%" }, { k: "prevalencia_patogenico", t: "Só patogênicos %", tipo: "pct" }];
     const tm = m.territorio_municipio, tb = m.territorio_bairro;
@@ -290,7 +290,7 @@ function abaMetodos(m, vig = null) {
   } else h += info("Nenhum método detectado nesta planilha.");
   h += expansivel("Tabela por método com IC95% (Wilson)", tabela([
     { k: "metodo", t: "Método" }, { k: "amostra_biologica", t: "Amostra" }, { k: "n_pacientes_testaveis", t: "Testáveis", tipo: "int" },
-    { k: "n_pacientes_positivas", t: "Positivas", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivas", tipo: "int" },
+    { k: "n_pacientes_positivas", t: "Positivos", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivos", tipo: "int" },
     { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "ic", t: "IC 95%" }], comIC(m.metodos_resumo)));
   const especificos = m.metodos_ativos.filter((x) => ["metodo_willis", "metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0])).map((x) => x[1]);
   if (especificos.length) {
@@ -301,7 +301,7 @@ function abaMetodos(m, vig = null) {
 
   // McNemar
   h += `<div class="pj-secao">` + subTitulo("HPJ x Willis — teste de McNemar (todos os parasitos)",
-    "Compara os dois métodos aplicados à MESMA amostra de fezes da mesma criança (dados pareados) — testa se um método detecta mais positivos que o outro, usando só os pacientes em que os dois métodos discordaram entre si. Só calculado quando a planilha traz os dois métodos.");
+    "Compara os dois métodos aplicados à MESMA amostra de fezes do mesmo paciente (dados pareados) — testa se um método detecta mais positivos que o outro, usando só os pacientes em que os dois métodos discordaram entre si. Só calculado quando a planilha traz os dois métodos.");
   const mc = m.mcnemar_hpj_willis;
   if (mc.n_pareado === 0 || !mc.tabela) {
     h += info("Sem pacientes com resultado conclusivo em HPJ e Willis simultaneamente (ou um dos dois métodos não está presente nesta planilha) — teste não calculado.");
@@ -340,7 +340,7 @@ function abaMetodos(m, vig = null) {
   const cum = m.fecal_cumulativa;
   if (cum.length) {
     const kMax = Math.max(...cum.map((r) => r.k));
-    h += `<div class="pj-legenda">Mesmo grupo de ${cum[0].n_pacientes} paciente(s) que entregou o número máximo de potes observado no estudo (${kMax}), medindo quantas ficariam positivas se o laboratório parasse na 1ª, 2ª ... até a última coleta. Como é a mesma paciente sendo acompanhado (medida repetida), este gráfico não sofre o viés de comparar subgrupos diferentes de crianças.</div>`;
+    h += `<div class="pj-legenda">Mesmo grupo de ${cum[0].n_pacientes} paciente(s) que entregou o número máximo de potes observado no estudo (${kMax}), medindo quantos ficariam positivos se o laboratório parasse na 1ª, 2ª ... até a última coleta. Como são os mesmos pacientes acompanhados (medida repetida), este gráfico não sofre o viés de comparar subgrupos diferentes de pacientes.</div>`;
     h += grafico((w) => linha(cum.map((r) => ({ x: r.k, y: r.prevalencia_cumulativa, texto: `${r.prevalencia_cumulativa.toFixed(1)}%`,
       dica: `Até a ${r.k}ª coleta\nPrevalência cumulativa: ${r.prevalencia_cumulativa.toFixed(1)}%\nn = ${r.n_pacientes}` })),
     { largura: Math.min(w, 600), altura: 260, tituloX: "Nº de potes considerados (cumulativo)", tituloY: "Prevalência cumulativa (%)",
@@ -351,8 +351,8 @@ function abaMetodos(m, vig = null) {
 
 function abaBase(m) {
   const linhas = [...m.por_paciente].sort((a, b) => (a.id_paciente < b.id_paciente ? -1 : a.id_paciente > b.id_paciente ? 1 : 0));
-  return `<div class="pj-secao">${secaoTitulo("Base completa por criança")}` + tabela([
-    { k: "id_paciente", t: "Paciente" }, { k: "nome_paciente", t: "Nome" }, { k: "categoria_amostragem", t: "Amostragem" },
+  return `<div class="pj-secao">${secaoTitulo("Base completa por paciente")}` + tabela([
+    { k: "id_paciente", t: "Paciente", literal: true }, { k: "nome_paciente", t: "Nome", literal: true }, { k: "categoria_amostragem", t: "Amostragem" },
     { k: "n_coletas_pote_entregue", t: "Potes", tipo: "int" }, { k: "n_coletas_lamina_entregue", t: "Lâminas", tipo: "int" },
     { k: "fecal_status", t: "Fezes", tipo: "status" }, { k: "lamina_status", t: "Lâmina", tipo: "status" },
     { k: "positivo_algum_metodo", t: "Positivo", tipo: "bool" }, { k: "tem_patogenico", t: "Patogênico", tipo: "bool" },
@@ -408,7 +408,7 @@ function blocoFunil(f, titulo, rotuloEsforco, nomeAmostra) {
   h += `<div class="pj-nota">${frases.map((t) => `<p>${t}</p>`).join("")}</div>`;
   h += exemploFunil(f, nomeAmostra);
   h += expansivel(`Tabela dos ${f.pontos.length} municípios`, tabela([
-    { k: "municipio", t: "Município" }, { k: "uf", t: "UF" }, { k: "n", t: "Pacientes", tipo: "int" },
+    { k: "municipio", t: "Município", literal: true }, { k: "uf", t: "UF" }, { k: "n", t: "Pacientes", tipo: "int" },
     { k: "k", t: "Com patogênico", tipo: "int" }, { k: "prev", t: "%", tipo: "pct" },
     { k: "esforco", t: `${rotuloEsforco} / paciente`, tipo: "num", fmt: (v) => v.toFixed(1) }, { k: "situacao", t: "Situação" }],
   f.pontos, { altura: 420 }));
@@ -422,7 +422,7 @@ function blocoCalor(c) {
   const cab = c.especies.map((e) => `<th class="num" title="${esc(e.especie)} · ${esc(e.categoria)}"><span class="pj-cat-ponto" style="background:${COR_CATEGORIA[e.categoria] || COR.SALVIA}"></span>${nomeCientificoHtml(abrevEspecie(e.especie))}</th>`).join("");
   const REG = ["", "Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"];
   let regAnt = null;
-  const corpo = c.linhas.map((l) => (l.regiao !== regAnt && (regAnt = l.regiao) ? `<tr class="reg"><th colspan="${c.especies.length + 1}">${REG[l.regiao] || "Sem UF"}</th></tr>` : "") + `<tr${l.n < N_POUCOS ? ' class="poucos"' : ""}><th scope="row">${esc(l.nome)} <span class="n">${l.n}</span></th>` + l.valores.map((v, j) => {
+  const corpo = c.linhas.map((l) => (l.regiao !== regAnt && (regAnt = l.regiao) ? `<tr class="reg"><th colspan="${c.especies.length + 1}">${REG[l.regiao] || "Sem UF"}</th></tr>` : "") + `<tr${l.n < N_POUCOS ? ' class="poucos"' : ""}><th scope="row">${literal(l.nome)} <span class="n">${l.n}</span></th>` + l.valores.map((v, j) => {
     const a = c.maxCol[j] ? v / c.maxCol[j] : 0;
     return v ? `<td class="num" style="--a:${(0.05 + 0.55 * a).toFixed(2)}"${a > 0.75 ? ' data-escuro=""' : ""}>${v.toFixed(1)}</td>` : `<td class="num zero">·</td>`;
   }).join("") + `</tr>`).join("");
@@ -541,7 +541,7 @@ export function renderRelatorio(m, idade = null, vig = null) {
       `de ${m.total_antes_criterios} pacientes; <strong>${exc.length}</strong> foram excluídos de todas as contas.</div>`;
     if (exc.length) {
       h += expansivel(`Ver os ${exc.length} pacientes excluídos e o motivo`,
-        tabela([{ k: "id_paciente", t: "Paciente" }, { k: "nome_paciente", t: "Nome" }, { k: "motivo", t: "Motivo da exclusão", quebra: true }], exc));
+        tabela([{ k: "id_paciente", t: "Paciente", literal: true }, { k: "nome_paciente", t: "Nome", literal: true }, { k: "motivo", t: "Motivo da exclusão", quebra: true }], exc));
     }
   }
   const abas = [["geral", "Visão geral", icones.visao()], ["especies", "Espécies & parasitos", icones.parasito()],

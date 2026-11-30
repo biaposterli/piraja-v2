@@ -1,7 +1,7 @@
 // Gráficos em SVG — os mesmos desenhos aparecem na tela (com dicas ao passar o
 // mouse) e no relatório em PDF (vetoriais). Sem biblioteca externa.
 
-import { esc, nomeCientificoSvg } from "./util.js";
+import { esc, nomeCientificoSvg, literal } from "./util.js";
 
 export const COR = {
   MATA: "#11483D", FOLHA: "#328567", COBRE: "#9C4A2F", COBRE_CLARO: "#D08A6A", PAPEL: "#F4F1EA",
@@ -386,7 +386,7 @@ export function funil(pontos, p0, limite, o = {}) {
     const ok = opcoes.find((b) => !colide(b));
     if (!ok) continue;
     caixas.push(ok);
-    s += `<text x="${ok.tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA}" text-anchor="${ok.anc}">${esc(p.nome)}</text>`;
+    s += `<text x="${ok.tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA}" text-anchor="${ok.anc}">${literal(p.nome)}</text>`;
   }
   if (o.tituloY) s += `<text transform="translate(12 ${((topo + base) / 2).toFixed(1)}) rotate(-90)" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="middle">${esc(o.tituloY)}</text>`;
   if (o.tituloX) s += `<text x="${((margemEsq + W) / 2).toFixed(1)}" y="${H - 6}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="middle">${esc(o.tituloX)}</text>`;

@@ -1,7 +1,7 @@
 // Pirajá · Entero — versão web (roda inteiramente no navegador).
 // Controla os passos 01–04: modelo, envio da planilha, configuração e relatório.
 
-import { esc, sortedStr, normText, textoBR } from "./util.js";
+import { esc, sortedStr, normText, textoBR, literal } from "./util.js";
 import { TODAS, criteriosAtivos, coletasDuplicadas, coletasNaoReconhecidas, REQUIRED_COLUMNS, CATEGORIAS_VALIDAS, categoriaDe } from "./engine.js";
 import { sugerirEspecie, ehEspeciePadrao } from "./sugestoes.js";
 import { SECOES_PDF, RESUMIDO, salvarOpcoesPdf } from "./opcoes-pdf.js";
@@ -139,7 +139,7 @@ function ligarAvisoOffline() {
 
 /** Faixa discreta, depois do relatório, convidando a preparar o uso sem internet. */
 function avisoUsoOffline() {
-  if (lerPref("piraja.avisoOffline") === "nunca" || lerPref("piraja.offlinePronto") === "1") return "";
+  if (S.offlineDispensado || lerPref("piraja.avisoOffline") === "nunca" || lerPref("piraja.offlinePronto") === "1") return "";
   if (!("caches" in window)) return "";
   return `<div class="pj-alerta info pj-aviso-offline"><b>Quer usar o Pirajá sem internet?</b> Guarde os mapas neste aparelho uma vez (≈ 72 MB) e todas as análises funcionam offline. ` +
     `<span class="pj-aviso-acoes"><button class="pj-btn peq" type="button" data-acao="preparar-offline">Guardar agora</button>` +
@@ -405,6 +405,7 @@ async function aoClicar(e) {
   else if (acao === "preparar-offline") prepararOffline(el);
   else if (acao === "dispensar-offline") {
     if (el.dataset.nunca) gravarPref("piraja.avisoOffline", "nunca");
+    S.offlineDispensado = true; // "Agora não": não volta a aparecer nesta visita
     el.closest(".pj-alerta")?.remove();
   }
   else if (acao === "recolher-barra") recolherBarra(!document.body.classList.contains("barra-recolhida"));
@@ -813,17 +814,17 @@ function renderTudo() {
     `Métodos detectados: ${esc(m.metodos_ativos_nomes.join(", "))}. Relatório gerado abaixo.`);
   const dups = coletasDuplicadas(S.df);
   if (dups.length) {
-    const lista = dups.slice(0, 15).map((d) => `${esc(d.id_paciente)} (${esc(d.coleta)}, ${d.n_linhas} linhas)`).join(", ");
+    const lista = dups.slice(0, 15).map((d) => `${literal(d.id_paciente)} (${literal(d.coleta)}, ${d.n_linhas} linhas)`).join(", ");
     h += alerta("aviso", `<b>Coletas repetidas na planilha:</b> ${lista}${dups.length > 15 ? ` e mais ${dups.length - 15}` : ""}. Cada coleta repetida foi ` +
       "contada como UM pote/lâmina só; os resultados das linhas repetidas foram somados (positivo em qualquer uma = positivo). Confira se não é erro de digitação ou linha copiada.");
   }
   const ruins = coletasNaoReconhecidas(S.df);
   if (ruins.length) {
-    h += alerta("aviso", "<b>Rótulos de coleta não reconhecidos:</b> " + ruins.slice(0, 15).map((x) => `'${esc(x)}'`).join(", ") +
+    h += alerta("aviso", "<b>Rótulos de coleta não reconhecidos:</b> " + ruins.slice(0, 15).map((x) => `'${literal(x)}'`).join(", ") +
       ". Use P1, P2, P3... Essas linhas entram nas prevalências, mas ficam de fora da curva cumulativa.");
   }
   msgs.innerHTML = textoBR(h) + avisoUsoOffline();
-  S.vig = analisarVigilancia(m, S.df, idadeRel());
+  S.vig = analisarVigilancia(m, S.df, idadeRel(), (S.cfg.met || []).map((x) => x.Coluna));
   $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig));
   const aba = document.querySelector(`#relatorio .pj-aba[data-aba="${S.abaRel}"]`);
   if (aba) trocarAba(aba);

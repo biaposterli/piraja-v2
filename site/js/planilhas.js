@@ -407,7 +407,7 @@ export async function gerarModelo() {
   const leg = [["Coluna", "O que é", "Valores aceitos"],
     ["id_paciente", "Código único do paciente (repete nas linhas de P1/P2/P3)", "texto livre, ex.: F-001"],
     ["coleta", "Qual coleta essa linha representa", "P1, P2, P3 ... (quantas o estudo tiver)"],
-    ["nome_paciente", "Nome da criança", "texto livre"],
+    ["nome_paciente", "Nome do paciente", "texto livre"],
     ["idade", "Idade do paciente na coleta (opcional — usada na análise por faixa etária). Pode repetir em todas as linhas do paciente ou só na P1. Alternativas: uma coluna idade_meses, ou data_nascimento + data_coleta.", "anos (ex.: 4 ou 4,5) ou texto com meses (ex.: '18 meses', '2 anos e 6 meses')"],
     ["nome_responsavel", "Nome do responsável (opcional)", "texto livre ou vazio"],
     ["bairro", "Bairro onde o paciente MORA (opcional — usado na prevalência por bairro e no mapa). Só o nome do bairro, nunca o endereço. Em São Paulo/SP use o DISTRITO; no DF, a REGIÃO ADMINISTRATIVA (com municipio = Brasília).", "texto, ex.: Lagoa Nova"],
@@ -486,7 +486,7 @@ const DESCRICAO_ABAS = {
   Concordancia_Metodos: "Kappa e teste de McNemar para cada par de métodos, por grupo de parasitos.",
   Intensidade_KatoKatz: "Intensidade das infecções por helmintos (ovos por grama), pela classificação da OMS.",
   Fatores_Associados: "Razão de prevalências e razões de chances (bruta e ajustada) das colunas extras da planilha.",
-  Base_por_Crianca: "Uma linha por paciente, com o resultado consolidado de cada método e amostra.",
+  Base_por_Paciente: "Uma linha por paciente, com o resultado consolidado de cada método e amostra.",
   Categoria_Amostragem: "Pacientes por profundidade de amostragem (fezes e lâmina, só fezes, só lâmina…).",
   Prevalencia_Geral: "Prevalências gerais com IC 95% (Wilson) e número de pacientes inconclusivos.",
   Metodos_Ativos: "Métodos considerados nesta análise.",
@@ -538,7 +538,7 @@ export function abasRelatorio(m, cfgEstado, idade = null) {
     return o;
   });
   const colsBase = [...BASE_COLS.slice(0, 2), ...(idade ? ["idade_anos"] : []), ...BASE_COLS.slice(2)];
-  abas.push(["Base_por_Crianca", matriz(pp, [...colsBase, ...nomes.flatMap((nm) => [`positivo_${nm}`, `status_${nm}`])])]);
+  abas.push(["Base_por_Paciente", matriz(pp, [...colsBase, ...nomes.flatMap((nm) => [`positivo_${nm}`, `status_${nm}`])])]);
   abas.push(["Categoria_Amostragem", [["categoria_amostragem", "n"], ...Object.entries(m.cat_counts)]]);
   const linhaPrev = (metrica, valor, base, inf, sup) => ({ metrica, valor_pct: base.length ? valor : null, ic95_inf: inf, ic95_sup: sup, n_pacientes: base.length });
   abas.push(["Prevalencia_Geral", matriz([
