@@ -75,7 +75,8 @@ function montarSubnav() {
   const sub = $("#subnav");
   if (!sub) return;
   const abas = [...document.querySelectorAll('#relatorio .pj-abas[data-grupo="rel"] .pj-aba')];
-  sub.innerHTML = abas.map((a) => `<button type="button" data-sub="${a.dataset.aba}" aria-current="${a.dataset.aba === S.abaRel ? "true" : "false"}">${esc(a.textContent.trim())}</button>`).join("");
+  sub.innerHTML = abas.map((a) => `<button type="button" data-sub="${a.dataset.aba}" aria-current="${a.dataset.aba === S.abaRel ? "true" : "false"}">${esc(a.textContent.trim())}</button>`).join("") +
+    (document.querySelector("#mapa-on") ? `<button type="button" class="pj-subnav-mapa" data-acao="ir-mapa">${I.icones.mapa("#F4F1EA")} Mapa</button>` : "");
 }
 
 function ir(id, { rolar = true, historico = true } = {}) {
@@ -402,6 +403,12 @@ async function aoClicar(e) {
   if (el.tagName === "A") e.preventDefault();
   if (acao === "instalar") instalar();
   else if (acao === "copiar-texto") copiarTexto(el);
+  else if (acao === "baixar-grafico") {
+    await comBotao(el, async () => {
+      const { baixarGrafico } = await import("./baixar-grafico.js");
+      await baixarGrafico(el, baixar);
+    });
+  } else if (acao === "ir-mapa") irParaMapa();
   else if (acao === "preparar-offline") prepararOffline(el);
   else if (acao === "dispensar-offline") {
     if (el.dataset.nunca) gravarPref("piraja.avisoOffline", "nunca");
@@ -834,7 +841,19 @@ function renderTudo() {
 }
 
 // ===================================================================== mapa (opcional)
+/** Abre a Visão geral, liga o mapa (se ainda não estiver ligado) e rola até ele. */
+function irParaMapa() {
+  const cb = $("#mapa-on");
+  if (!cb) { toast("O mapa precisa das colunas bairro, municipio e uf na planilha."); return; }
+  ir("relatorio", { rolar: false });
+  const aba = document.querySelector('#relatorio .pj-aba[data-aba="rel-geral"]');
+  if (aba) trocarAba(aba);
+  if (!cb.checked) { cb.checked = true; alternarMapa(true); }
+  $("#cartao-mapa")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 async function alternarMapa(ligado) {
+  for (const el of document.querySelectorAll("[data-rotulo-mapa]")) el.textContent = ligado ? "Mapa ligado" : "Gerar mapa";
   const painel = $("#painel-mapa");
   if (!ligado) { painel.innerHTML = ""; S.mapa = null; atualizarNotaMapa(); return; }
   painel.innerHTML = `<div class="pj-carregando">Carregando o módulo de mapas…</div>`;

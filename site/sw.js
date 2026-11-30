@@ -9,7 +9,7 @@
 //                         atualizada em segundo plano.
 // Ao publicar uma versão com arquivos novos no núcleo, aumente VERSAO.
 
-const VERSAO = "piraja-v2-6";
+const VERSAO = "piraja-v2-7";
 const NUCLEO = `${VERSAO}-nucleo`;
 const EXTRAS = `${VERSAO}-extras`;
 // malhas dos mapas (72 MB): cache SEM versão, para não serem apagadas e baixadas
@@ -21,7 +21,7 @@ const ARQUIVOS_NUCLEO = [
   "./js/app.js", "./js/inicio.js", "./js/config.js", "./js/engine.js", "./js/graficos.js", "./js/idade.js", "./js/ilustracoes.js",
   "./js/mapa-dados.js", "./js/mapa-desenho.js", "./js/mapa-painel.js", "./js/opcoes-pdf.js", "./js/padroes.js",
   "./js/pdf.js", "./js/pipeline.js", "./js/planilhas.js", "./js/relatorio.js", "./js/sugestoes.js", "./js/tabela.js",
-  "./js/tabelas.js", "./js/util.js", "./js/vigilancia.js", "./js/relatorio-vigilancia.js",
+  "./js/tabelas.js", "./js/util.js", "./js/vigilancia.js", "./js/relatorio-vigilancia.js", "./js/baixar-grafico.js",
   "./vendor/exceljs.min.js", "./vendor/xlsx.full.min.js", "./vendor/pdfmake.min.js",
   "./brand/piraja-entero-negativo.svg", "./brand/piraja-entero-cor.png", "./brand/piraja-favicon.svg", "./brand/piraja-favicon.png",
   "./brand/piraja-horizontal-cor.svg", "./brand/piraja-simbolo-negativo.svg",
