@@ -83,12 +83,12 @@ export function ligarOrdenacao(raiz = document) {
 }
 
 /** Coluna "IC 95%" no formato do app ("11.0 – 42.1%"). */
-export function textoIC(r, sep = " – ") {
+export function textoIC(r, sep = "–") {
   const i = r.ic95_inf, s = r.ic95_sup;
   if (i === null || i === undefined || s === null || s === undefined) return "—";
   return `${Number(i).toFixed(1)}${sep}${Number(s).toFixed(1)}%`;
 }
 
-export function comIC(linhas, sep = " – ") {
+export function comIC(linhas, sep = "–") {
   return linhas.map((r) => ({ ...r, ic: textoIC(r, sep) }));
 }

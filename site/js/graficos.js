@@ -5,10 +5,14 @@ import { esc, nomeCientificoSvg, literal } from "./util.js";
 
 export const COR = {
   MATA: "#11483D", FOLHA: "#328567", COBRE: "#9C4A2F", COBRE_CLARO: "#D08A6A", PAPEL: "#F4F1EA",
-  SUPERFICIE: "#FBF9F4", TINTA: "#1B2421", TINTA_SUAVE: "#4E5B55", TINTA_CLARA: "#7A857F",
-  SALVIA: "#A9C3B8", LINHA: "#DCD6C8", GRADE: "#E9E5DC",
+  SUPERFICIE: "#FBF9F4", TINTA: "#1B2421", TINTA_SUAVE: "#4E5B55", TINTA_CLARA: "#5E6963",
+  SALVIA: "#A9C3B8", SALVIA_ESCURA: "#6F9384", LINHA: "#DCD6C8", GRADE: "#E9E5DC",
 };
 export const COR_CATEGORIA = { "Patogênico": COR.COBRE, "Comensal": COR.FOLHA, "Não classificado": COR.SALVIA };
+// Segunda marca, além da cor (patogênico e comensal se confundem para daltônicos):
+// comensal leva pontilhado branco; não classificado, contorno escuro.
+export const TEXTURA_CATEGORIA = { "Comensal": "pontos" };
+export const CONTORNO_CATEGORIA = { "Não classificado": COR.SALVIA_ESCURA };
 
 // Nome da família: o 1º serve à tela (CSS), o 2º ao PDF (fonte registrada no pdfmake)
 const FONTE = "Instrument Sans, InstrumentSans, sans-serif";
@@ -56,6 +60,16 @@ function hachura(x, y, w, h, tipo, cor = "#FFFFFF", passo = 6) {
   return segs.map(([a, b, c, d]) => `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" stroke="${cor}" stroke-width="1.1"/>`).join("");
 }
 
+/** Pontilhado branco dentro de um retângulo (textura dos comensais; sem pattern, para o PDF). */
+function pontilhado(x, y, w, h, cor = "#FFFFFF", passo = 5) {
+  let s = "";
+  for (let py = y + passo / 2; py < y + h; py += passo) {
+    const desloc = Math.round((py - y) / passo) % 2 ? passo / 2 : 0;
+    for (let px = x + passo / 2 + desloc; px < x + w - 0.5; px += passo) s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="0.95" fill="${cor}"/>`;
+  }
+  return s;
+}
+
 function cabecalhoSvg(w, h, fundo) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" font-family="${FONTE}" class="pj-grafico">` +
     (fundo ? `<rect x="0" y="0" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${fundo}"/>` : "");
@@ -68,8 +82,9 @@ function dicaAttr(dica) {
 function legendaHorizontal(itens, x, y, tam) {
   let cx = x, s = "";
   for (const it of itens) {
-    s += `<rect x="${cx}" y="${y - tam + 2}" width="${tam}" height="${tam}" rx="2" fill="${it.cor}"/>`;
+    s += `<rect x="${cx}" y="${y - tam + 2}" width="${tam}" height="${tam}" rx="2" fill="${it.cor}"${it.contorno ? ` stroke="${it.contorno}" stroke-width="1"` : ""}/>`;
     if (it.hachura) s += hachura(cx, y - tam + 2, tam, tam, it.hachura, "#FFFFFF", 4);
+    if (it.textura === "pontos") s += pontilhado(cx, y - tam + 2, tam, tam, "#FFFFFF", 4);
     s += `<text x="${cx + tam + 5}" y="${y}" font-size="${tam}" fill="${COR.TINTA_SUAVE}">${esc(it.rotulo)}</text>`;
     cx += tam + 5 + larguraTexto(it.rotulo, tam) + 16;
   }
@@ -127,8 +142,9 @@ export function barrasH(linhas, o = {}) {
     const yc = plotTop + i * passo + passo / 2;
     const w = Math.max(0, X(l.valor) - margemEsq);
     s += `<g class="pj-marca"${dicaAttr(l.dica)}>`;
-    s += `<rect x="${margemEsq}" y="${(yc - alt / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${alt}" fill="${l.cor}" rx="2"/>`;
+    s += `<rect x="${margemEsq}" y="${(yc - alt / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${alt}" fill="${l.cor}" rx="2"${l.contorno && w > 1 ? ` stroke="${l.contorno}" stroke-width="1"` : ""}/>`;
     if (l.hachura && w > 1) s += hachura(margemEsq, yc - alt / 2, w, alt, l.hachura);
+    if (l.textura === "pontos" && w > 3) s += pontilhado(margemEsq, yc - alt / 2, w, alt);
     s += `<rect x="0" y="${(yc - passo / 2).toFixed(1)}" width="${W}" height="${passo}" fill="transparent"/>`;
     s += `</g>`;
     s += `<text x="${margemEsq - 8}" y="${(yc + tamRot * 0.35).toFixed(1)}" font-size="${tamRot.toFixed(1)}" fill="${COR.TINTA}" text-anchor="end">${o.italico ? nomeCientificoSvg(l.rotulo) : esc(l.rotulo)}</text>`;
@@ -284,12 +300,13 @@ export function graficoEspecies(esp, o = {}) {
   const ordemCat = ["Patogênico", "Comensal", "Não classificado"].filter((c) => cats.includes(c));
   return barrasH(d.map((r) => ({
     rotulo: r.especie, valor: r.prevalencia, cor: COR_CATEGORIA[r.categoria] || COR.SALVIA,
+    textura: TEXTURA_CATEGORIA[r.categoria], contorno: CONTORNO_CATEGORIA[r.categoria] || (COR_CATEGORIA[r.categoria] ? null : COR.SALVIA_ESCURA),
     texto: `${Number(r.prevalencia).toFixed(1)}%`,
     dica: `${r.especie}\n${r.categoria}\nPrevalência: ${Number(r.prevalencia).toFixed(1)}%\nn = ${r.n}` +
       (r.ic95_inf !== null && r.ic95_inf !== undefined ? `\nIC 95%: ${r.ic95_inf.toFixed(1)}–${r.ic95_sup.toFixed(1)}%` : ""),
   })), {
     xmax: Math.max(10, Math.min(115, vmax * 1.3)), tituloX: "Prevalência (%)",
-    legenda: o.semLegenda ? [] : ordemCat.map((c) => ({ cor: COR_CATEGORIA[c], rotulo: c })), ...o,
+    legenda: o.semLegenda ? [] : ordemCat.map((c) => ({ cor: COR_CATEGORIA[c], textura: TEXTURA_CATEGORIA[c], contorno: CONTORNO_CATEGORIA[c], rotulo: c })), ...o,
   });
 }
 
@@ -299,7 +316,7 @@ export function graficoTodos(todos, o = {}) {
   const vmax = Math.max(...d.map((r) => r.prevalencia), 0);
   const cats = ["Patogênico", "Comensal", "Não classificado"].filter((c) => d.some((r) => r.categoria === c));
   const doms = [...new Set(d.map((r) => (r.dominio === "Fecal" ? "Fecal" : r.dominio === "Fecal + Lâmina" ? "Fecal + Lâmina" : "Lâmina")))];
-  const leg = cats.map((c) => ({ cor: COR_CATEGORIA[c], rotulo: c }));
+  const leg = cats.map((c) => ({ cor: COR_CATEGORIA[c], textura: TEXTURA_CATEGORIA[c], contorno: CONTORNO_CATEGORIA[c], rotulo: c }));
   if (doms.length > 1 || doms[0] !== "Fecal") {
     for (const dm of ["Fecal", "Lâmina", "Fecal + Lâmina"]) {
       if (doms.includes(dm)) leg.push({ cor: COR.TINTA_CLARA, hachura: dm === "Fecal" ? "" : dm === "Lâmina" ? "diag" : "cruz", rotulo: dm });
@@ -307,6 +324,7 @@ export function graficoTodos(todos, o = {}) {
   }
   return barrasH(d.map((r) => ({
     rotulo: r.especie, valor: r.prevalencia, cor: COR_CATEGORIA[r.categoria] || COR.SALVIA, hachura: hachuraDominio(r.dominio),
+    textura: hachuraDominio(r.dominio) ? undefined : TEXTURA_CATEGORIA[r.categoria], contorno: CONTORNO_CATEGORIA[r.categoria],
     texto: o.comMetodos ? `${Number(r.prevalencia).toFixed(1)}% · ${r.metodos}` : `${Number(r.prevalencia).toFixed(1)}%`,
     dica: `${r.especie}\n${r.categoria} · ${r.dominio}\nPrevalência: ${Number(r.prevalencia).toFixed(1)}% (${r.n} de ${r.base_n})\nMétodo(s): ${r.metodos}`,
   })), { xmax: Math.max(10, Math.min(115, vmax * 1.3)), tituloX: "Prevalência (%)", legenda: leg, ...o });
@@ -408,7 +426,7 @@ export function pontosIC(grupos, series, o = {}) {
   const plotBot = topo + grupos.length * passo;
   const H = plotBot + 36 + (o.tituloX ? tam + 4 : 0);
   const vmax = Math.max(10, ...grupos.flatMap((g) => g.valores.filter(Boolean).map((x) => x.sup ?? x.v)));
-  const xmax = Math.min(100, vmax * 1.08);
+  const xmax = o.xmax || Math.min(100, vmax * 1.08);
   const X = (v) => margemEsq + (Math.min(v, xmax) / xmax) * (W - margemEsq - margemDir);
   let s = cabecalhoSvg(W, H, o.fundo);
   if (series.length > 1) {
@@ -473,4 +491,65 @@ export function partesSvg(partes, o = {}) {
   }
   const H = y + 10;
   return cabecalhoSvg(W, H, o.fundo) + s + "</svg>";
+}
+
+// ---------------------------------------------------------------------------
+// gráfico de floresta (fatores associados): razão com IC 95% em escala log.
+// linhas: [{ cabecalho?: texto } | { rotulo, v, inf, sup, ref?: bool, dica }]
+// ---------------------------------------------------------------------------
+export function floresta(linhas, o = {}) {
+  const tam = o.fonte || 12;
+  const W = o.largura || 640;
+  const passo = 24;
+  const comValores = W >= 520;
+  const maxRot = Math.max(...linhas.map((l) => larguraTexto(l.cabecalho || l.rotulo || "", l.cabecalho ? tam : tam - 1, l.cabecalho ? 600 : 400) + (l.cabecalho ? 0 : 12)), 40);
+  const margemEsq = Math.min(W * (comValores ? 0.34 : 0.42), maxRot + 14);
+  const colValor = comValores ? 128 : 0;
+  const plotL = margemEsq, plotR = W - colValor - 10;
+  const vals = linhas.filter((l) => !l.cabecalho && !l.ref && Number.isFinite(l.v));
+  let lo = Math.min(0.5, ...vals.map((l) => (Number.isFinite(l.inf) ? l.inf : l.v)));
+  let hi = Math.max(2, ...vals.map((l) => (Number.isFinite(l.sup) ? l.sup : l.v)));
+  lo = Math.max(0.05, lo / 1.15); hi = Math.min(40, hi * 1.15);
+  const L = (v) => Math.log(Math.min(hi, Math.max(lo, v)));
+  const X = (v) => plotL + ((L(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * (plotR - plotL);
+  const topo = o.titulo ? tam + 16 : 6;
+  const plotBot = topo + linhas.length * passo;
+  const H = plotBot + 44;
+  let s = cabecalhoSvg(W, H, o.fundo);
+  if (o.titulo) s += `<text x="0" y="${tam}" font-size="${tam}" font-weight="bold" fill="${COR.MATA}">${esc(o.titulo)}</text>`;
+  const marcas = [0.1, 0.2, 0.25, 0.5, 1, 2, 4, 5, 10, 20].filter((t) => t >= lo && t <= hi);
+  for (const t of marcas) {
+    s += `<line x1="${X(t).toFixed(1)}" y1="${topo}" x2="${X(t).toFixed(1)}" y2="${plotBot}" stroke="${t === 1 ? COR.TINTA_SUAVE : COR.GRADE}" stroke-width="1"${t === 1 ? ' stroke-dasharray="3 3"' : ""}/>`;
+    s += `<text x="${X(t).toFixed(1)}" y="${plotBot + tam + 4}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="middle">${fmt(t).replace(".", ",")}</text>`;
+  }
+  if (comValores) s += `<text x="${W}" y="${topo - 4 + (o.titulo ? 0 : tam)}" font-size="${tam - 2}" fill="${COR.TINTA_SUAVE}" text-anchor="end">${esc(o.rotuloValor || "Razão (IC 95%)")}</text>`;
+  linhas.forEach((l, i) => {
+    const yc = topo + i * passo + passo / 2;
+    if (l.cabecalho) {
+      s += `<text x="0" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam}" font-weight="bold" fill="${COR.MATA}">${esc(l.cabecalho)}</text>`;
+      return;
+    }
+    s += `<text x="12" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA}">${esc(l.rotulo)}</text>`;
+    if (l.ref) {
+      s += `<rect x="${(X(1) - 4).toFixed(1)}" y="${(yc - 4).toFixed(1)}" width="8" height="8" fill="none" stroke="${COR.TINTA_SUAVE}" stroke-width="1.4"/>`;
+      if (comValores) s += `<text x="${W}" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="end">referência</text>`;
+      return;
+    }
+    if (!Number.isFinite(l.v)) {
+      if (comValores) s += `<text x="${W}" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="end">não calculável</text>`;
+      return;
+    }
+    const sig = Number.isFinite(l.inf) && (l.inf > 1 || l.sup < 1);
+    const cor = sig ? (l.v > 1 ? COR.COBRE : COR.FOLHA) : COR.TINTA_SUAVE;
+    s += `<g class="pj-marca"${dicaAttr(l.dica)}>`;
+    if (Number.isFinite(l.inf)) s += `<line x1="${X(l.inf).toFixed(1)}" y1="${yc}" x2="${X(l.sup).toFixed(1)}" y2="${yc}" stroke="${cor}" stroke-width="2" stroke-linecap="round"/>`;
+    s += `<rect x="${(X(l.v) - 5).toFixed(1)}" y="${(yc - 5).toFixed(1)}" width="10" height="10" rx="1.5" fill="${sig ? cor : COR.SUPERFICIE}" stroke="${cor}" stroke-width="2"/>`;
+    s += `<rect x="${plotL}" y="${(yc - passo / 2).toFixed(1)}" width="${(plotR - plotL).toFixed(1)}" height="${passo}" fill="transparent"/></g>`;
+    if (comValores) {
+      const f2 = (x) => x.toFixed(2);
+      s += `<text x="${W}" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA}"${sig ? ' font-weight="bold"' : ""} text-anchor="end">${f2(l.v)}${Number.isFinite(l.inf) ? ` (${f2(l.inf)}–${f2(l.sup)})` : ""}</text>`;
+    }
+  });
+  s += `<text x="${((plotL + plotR) / 2).toFixed(1)}" y="${H - 6}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="middle">${esc(o.tituloX || (comValores ? "← menor que a referência · maior que a referência →" : "← menor · maior que a referência →"))}</text>`;
+  return s + "</svg>";
 }

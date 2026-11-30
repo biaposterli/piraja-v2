@@ -1,4 +1,4 @@
-// Painel do mapa (opcional) na Visão geral — mesmos controles do app original:
+// Painel do mapa (opcional) na aba Território — mesmos controles do app original:
 // nível, indicador, classes, recorte, estilo, limites dos bairros e rótulos.
 
 import { esc } from "./util.js";

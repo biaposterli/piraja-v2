@@ -56,8 +56,11 @@ async function svgCompleto(id) {
 
 /** Nome do arquivo a partir do título mais próximo acima do gráfico (e da subaba, se houver). */
 function nomeArquivo(botao) {
+  // título visível mais próximo acima do botão, dentro da mesma aba do relatório
   let titulo = null;
-  for (const h of document.querySelectorAll("#relatorio .pj-secao-titulo, #relatorio .pj-secao-sub")) {
+  const escopo = botao.closest('[data-painel][data-grupo="rel"]') || document.querySelector("#relatorio");
+  for (const h of escopo.querySelectorAll(".pj-secao-titulo, .pj-secao-sub")) {
+    if (h.offsetParent === null || h.closest("details")) continue; // subaba fechada ou bloco "ver tabela"
     if (h.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING) titulo = h;
   }
   // aba do relatório + título mais próximo + subaba (ex.: Faixa etária · Fezes · ...)
@@ -67,11 +70,13 @@ function nomeArquivo(botao) {
   const tTitulo = titulo ? (titulo.childNodes[0]?.textContent || titulo.textContent) : "grafico";
   if (rotuloAba && !["rel-geral", "rel-especies"].includes(abaRel.dataset.painel)) partes.push(rotuloAba.textContent.replace("&", "e"));
   partes.push(tTitulo);
-  const painel = botao.closest("[data-painel]");
-  if (painel && painel.dataset.grupo !== "rel") {
-    const aba = document.querySelector(`.pj-aba[data-aba="${CSS.escape(painel.dataset.painel)}"]`);
-    if (aba) partes.push(aba.textContent);
+  // todas as subabas em volta do gráfico, de fora para dentro (ex.: desfecho > RP bruta)
+  const subabas = [];
+  for (let p = botao.closest("[data-painel]"); p && p.dataset.grupo !== "rel"; p = p.parentElement.closest("[data-painel]")) {
+    const aba = document.querySelector(`.pj-aba[data-aba="${CSS.escape(p.dataset.painel)}"]`);
+    if (aba) subabas.unshift(aba.textContent);
   }
+  partes.push(...subabas);
   const base = semAcento(partes.join(" ")).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   const curto = base.length > 80 ? base.slice(0, 80).replace(/_[^_]*$/, "") : base;
   return `Piraja_${curto || "grafico"}`;

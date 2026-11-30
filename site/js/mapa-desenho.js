@@ -674,7 +674,7 @@ export function mapaInterativo(el, cena) {
   const dica = (f) => {
     const p = f.props;
     const ic = valorCol === "prevalencia" && p.ic95_inf !== null && p.ic95_inf !== undefined && p.ic95_sup !== null
-      ? ` (IC 95% ${br(p.ic95_inf)}–${br(p.ic95_sup)}%)` : "";
+      ? ` (IC 95%: ${br(p.ic95_inf)}–${br(p.ic95_sup)}%)` : "";
     return `${p.nome}\n${rotuloArea}\nPacientes: ${Math.trunc(p.n_pacientes)}\nPrevalência: ${br(p[valorCol])}%${ic}`;
   };
   el.innerHTML = `<svg viewBox="0 0 ${larg} ${altura}" width="${larg}" height="${altura}" font-family="${FONTE}, sans-serif" role="img" aria-label="${esc(cena.titulo)}"></svg>` +

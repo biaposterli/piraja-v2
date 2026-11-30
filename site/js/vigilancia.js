@@ -675,13 +675,13 @@ function textoGestao(m, v) {
   const fc = m.fecal_conclusivo.length;
   if (fc) {
     par.push(`Base: ${fc} pacientes com resultado conclusivo nas fezes. Prevalência de qualquer parasito: ${pctBR(m.prev_fecal)} ` +
-      `(IC 95% ${icBR(m.prev_fecal_ic95_inf, m.prev_fecal_ic95_sup)}); de parasitos patogênicos: ${pctBR(m.prev_fecal_patogenico)} ` +
-      `(IC 95% ${icBR(m.prev_fecal_patogenico_ic95_inf, m.prev_fecal_patogenico_ic95_sup)}).`);
+      `(IC 95%: ${icBR(m.prev_fecal_ic95_inf, m.prev_fecal_ic95_sup)}); de parasitos patogênicos: ${pctBR(m.prev_fecal_patogenico)} ` +
+      `(IC 95%: ${icBR(m.prev_fecal_patogenico_ic95_inf, m.prev_fecal_patogenico_ic95_sup)}).`);
   }
   for (const g of v.grupos) {
     if (!g.ref) continue;
     const f = g.faixa;
-    par.push(`${g.titulo}: ${pctBR(g.prev)} (IC 95% ${icBR(g.ic95_inf, g.ic95_sup)}), faixa "${f.rotulo}" — referência: ${f.acao}` +
+    par.push(`${g.titulo}: ${pctBR(g.prev)} (IC 95%: ${icBR(g.ic95_inf, g.ic95_sup)}), faixa "${f.rotulo}" — referência: ${f.acao}` +
       (f.firme ? "." : `. Atenção: o intervalo de confiança vai da faixa "${f.faixaInf.rotulo}" à faixa "${f.faixaSup.rotulo}"; a classificação é incerta.`));
   }
   const proto = v.grupos.find((g) => g.id === "proto");
@@ -692,7 +692,7 @@ function textoGestao(m, v) {
   }
   if (v.intensidade?.geoModInt) {
     const g = v.intensidade.geoModInt;
-    par.push(`Infecções por geo-helmintos de intensidade moderada ou intensa (Kato-Katz): ${pctBR(g.prev)} (IC 95% ${icBR(g.ic95_inf, g.ic95_sup)}). ` +
+    par.push(`Infecções por geo-helmintos de intensidade moderada ou intensa (Kato-Katz): ${pctBR(g.prev)} (IC 95%: ${icBR(g.ic95_inf, g.ic95_sup)}). ` +
       `A meta da OMS para eliminar as geo-helmintíases como problema de saúde pública é ficar abaixo de 2%${g.prev < 2 ? " — meta atingida nesta amostra." : "."}`);
   }
   for (const a of v.cobertura) par.push(`Limitação: ${a.texto}`);
