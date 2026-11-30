@@ -75,7 +75,9 @@ ok(v.intensidade && v.intensidade.celulasComOpg > 0, "intensidade lida do Kato-K
 ok(v.intensidade.geoModInt && v.intensidade.geoModInt.k === 12, "12 geo-helmintos moderados/intensos");
 
 const willis = v.metodos.linhas.find((l) => l.metodo === "Willis");
-ok(willis && !willis.celulas.protozoario.alvo && willis.celulas.helminto.alvo, "Willis: helmintos no alvo, protozoários fora");
+ok(willis && willis.celulas.protozoario.alvo && willis.celulas.helminto.alvo && !willis.celulas.strongyloides.alvo, "Willis: protozoários e helmintos no alvo, larvas fora");
+const kk = v.metodos.linhas.find((l) => l.metodo === "Kato-Katz");
+ok(kk && !kk.celulas.protozoario.alvo && kk.celulas.helminto.alvo, "Kato-Katz: helmintos no alvo, protozoários fora");
 
 const d = v.fatores.desfechos.find((x) => x.desfecho.id === "pat_fezes");
 const agua = d.variaveis.find((x) => x.coluna === "agua_consumo");
