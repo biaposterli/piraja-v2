@@ -1,7 +1,7 @@
 // Gráficos em SVG — os mesmos desenhos aparecem na tela (com dicas ao passar o
 // mouse) e no relatório em PDF (vetoriais). Sem biblioteca externa.
 
-import { esc } from "./util.js";
+import { esc, nomeCientificoSvg } from "./util.js";
 
 export const COR = {
   MATA: "#11483D", FOLHA: "#328567", COBRE: "#9C4A2F", COBRE_CLARO: "#D08A6A", PAPEL: "#F4F1EA",
@@ -131,7 +131,7 @@ export function barrasH(linhas, o = {}) {
     if (l.hachura && w > 1) s += hachura(margemEsq, yc - alt / 2, w, alt, l.hachura);
     s += `<rect x="0" y="${(yc - passo / 2).toFixed(1)}" width="${W}" height="${passo}" fill="transparent"/>`;
     s += `</g>`;
-    s += `<text x="${margemEsq - 8}" y="${(yc + tamRot * 0.35).toFixed(1)}" font-size="${tamRot.toFixed(1)}" fill="${COR.TINTA}" text-anchor="end">${esc(l.rotulo)}</text>`;
+    s += `<text x="${margemEsq - 8}" y="${(yc + tamRot * 0.35).toFixed(1)}" font-size="${tamRot.toFixed(1)}" fill="${COR.TINTA}" text-anchor="end">${o.italico ? nomeCientificoSvg(l.rotulo) : esc(l.rotulo)}</text>`;
     if (l.texto) s += `<text x="${(X(l.valor) + 5).toFixed(1)}" y="${(yc + tam * 0.35).toFixed(1)}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}">${esc(l.texto)}</text>`;
   });
   if (o.tituloX) {

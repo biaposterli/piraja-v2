@@ -176,6 +176,9 @@ export function stdStatus(x) {
   return t;
 }
 
+/** Contagem de ovos (OPG) entre parênteses, lida à parte em vigilancia.js. */
+export const RE_OPG = /\(\s*\d[\d.\s]*\s*(?:opg|o\.p\.g\.?|ovos\s*\/\s*g|ovos por grama)?\s*\)/giu;
+
 /** Leitura da célula sem configuração: [label, especies, positivo]. */
 export function parseResultCellRaw(raw) {
   const t = normText(raw);
@@ -183,6 +186,8 @@ export function parseResultCellRaw(raw) {
   const low = t.toLowerCase();
   // remove marcação de intensidade antes de separar espécies por '+'
   let cleaned = low.replace(/\(\s*\++\s*\)/gu, " ");
+  // contagem de ovos por grama entre parênteses (Kato-Katz): "Ascaris lumbricoides (1.200 OPG)"
+  cleaned = cleaned.replace(RE_OPG, " ");
   cleaned = cleaned.replace(/\+{2,}/gu, " ");
   cleaned = splitWs(cleaned).join(" ");
   if (NOT_PERFORMED_TOKENS.has(cleaned)) return ["Não realizado", [], false];

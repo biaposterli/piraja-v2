@@ -198,3 +198,44 @@ export function esc(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
+/**
+ * Vírgula decimal num texto já formatado: "55.7%" -> "55,7%", "p = 0.748" -> "p = 0,748".
+ * Só troca o ponto entre dois algarismos quando não forma um milhar ("1.200") —
+ * o site não usa ponto de milhar em números calculados.
+ */
+export function decimalBR(t) {
+  return String(t).replace(/(\d)\.(\d)/g, "$1,$2");
+}
+
+/**
+ * Aplica decimalBR só ao TEXTO de um trecho de HTML ou SVG (o que fica entre as
+ * marcações) e às dicas (data-dica, aria-label, title) — nunca a coordenadas,
+ * larguras ou estilos dentro das marcações.
+ */
+export function textoBR(html) {
+  return String(html)
+    .replace(/>([^<]+)</g, (_, t) => `>${decimalBR(t)}<`)
+    .replace(/\s(data-dica|aria-label|title)="([^"]*)"/g, (_, a, v) => ` ${a}="${decimalBR(v)}"`);
+}
+
+/**
+ * Partes de um nome científico para escrever em itálico só o que é gênero e
+ * espécie: "Taenia sp." -> Taenia em itálico, "sp." normal; "Ancilostomídeos"
+ * (nome de grupo, não de táxon) fica todo normal.
+ */
+export function partesNome(nome) {
+  const t = String(nome ?? "");
+  if (!t || /^(ancilostom|helminto|ovos?\b|larvas?\b|cistos?\b|protozo|outros?\b)/i.test(semAcento(t))) return [{ t, it: false }];
+  return t.split(/(\s+)/).filter((x) => x !== "").map((x) => ({ t: x, it: !/^\s+$/.test(x) && !/^(spp?\.?|\(.*\)|cf\.|aff\.)$/i.test(x) }));
+}
+
+/** Nome científico em HTML com itálico correto. */
+export function nomeCientificoHtml(nome) {
+  return partesNome(nome).map((p) => (p.it ? `<i>${esc(p.t)}</i>` : esc(p.t))).join("");
+}
+
+/** Nome científico em SVG (tspan com font-style). */
+export function nomeCientificoSvg(nome) {
+  return partesNome(nome).map((p) => (p.it ? `<tspan font-style="italic">${esc(p.t)}</tspan>` : esc(p.t))).join("");
+}

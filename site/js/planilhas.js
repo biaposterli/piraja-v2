@@ -338,6 +338,13 @@ const LEIA_ME = "Este modelo traz uma coluna para cada método que o Pirajá rec
   "Idade (opcional): preencha a coluna idade (em anos, ou com meses: '18 meses', '2 anos e 6 meses') " +
   "para o relatório mostrar a prevalência por faixa etária. As faixas são escolhidas no site (há faixas " +
   "padrão para creches, faixas de 5 anos e ciclos de vida) ou na aba Config_Idade.\n\n" +
+  "Kato-Katz com contagem de ovos (opcional): escreva os ovos por grama (OPG) entre parênteses depois do " +
+  "nome, ex.: 'Ascaris lumbricoides (1200)' ou 'A. lumbricoides (1.200 OPG) + T. trichiura (48)'. O relatório " +
+  "classifica a intensidade de cada infecção (leve, moderada, intensa) pelos critérios da OMS.\n\n" +
+  "Fatores associados (opcional): acrescente colunas com características do paciente ou da moradia — por " +
+  "exemplo sexo, agua_consumo (Filtrada, Torneira, Poço), esgoto (Rede, Fossa, Céu aberto), creche ou " +
+  "escola. Cada coluna com 2 a 8 categorias vira uma linha da aba 'Fatores associados' do relatório, com a " +
+  "razão de prevalências. Use sempre a mesma grafia para a mesma categoria.\n\n" +
   "CONFIGURAÇÃO DA ANÁLISE (opcional) — abas Config_Parasitos, Config_Metodos, " +
   "Config_Amostras e Config_Criterios: defina quais parasitos entram na análise (Incluir = Sim/Não), se cada " +
   "um é Patogênico ou Comensal, quais métodos entram e se são de Fezes ou de Lâmina " +
@@ -389,7 +396,7 @@ export async function gerarModelo() {
     metodo_willis: "Resultado do Willis — flutuação espontânea, ovos leves (ancilostomídeos).",
     metodo_baermann_picanco: "Resultado do Baermann-Picanço — larvas de Strongyloides.",
     metodo_faust: "Resultado do Faust — centrífugo-flutuação, cistos/oocistos de protozoários.",
-    metodo_kato_katz: "Resultado do Kato-Katz — quantificação de ovos de helmintos.",
+    metodo_kato_katz: "Resultado do Kato-Katz — quantificação de ovos de helmintos. Opcional: ovos por grama entre parênteses, ex.: 'Ascaris lumbricoides (1200)'.",
     metodo_mifc: "Resultado do MIFC (Blagg) — sedimentação por centrifugação.",
     metodo_ritchie: "Resultado do Ritchie (formol-éter) — sedimentação por centrifugação.",
   };
@@ -409,7 +416,8 @@ export async function gerarModelo() {
     ["status_amostra", "Status de entrega do POTE DE FEZES — usado pelos métodos fecais abaixo", "Entregue / Não entregue"],
     ["status_lamina", "Status de entrega da LÂMINA — usado pelo(s) método(s) de lâmina abaixo", "Entregue / Não entregue"],
     ...METHOD_CATALOG.map(([col, nome]) => [col, legMetodo[col] || `Resultado do ${nome}.`, aceitos]),
-    ["observacoes", "Observações livres (opcional)", "texto livre ou vazio"]];
+    ["observacoes", "Observações livres (opcional)", "texto livre ou vazio"],
+    ["(colunas extras)", "Opcional: características do paciente ou da moradia para a aba 'Fatores associados' (ex.: sexo, agua_consumo, esgoto, creche). Cada coluna com 2 a 8 categorias é analisada.", "categorias de texto, sempre com a mesma grafia"]];
 
   const variantes = new Map();
   for (const [k, v] of Object.entries(PARASITE_MAP)) { if (!variantes.has(v)) variantes.set(v, []); variantes.get(v).push(k); }
@@ -472,6 +480,12 @@ export async function planilhaComConfig(buffer, nomeArquivo, planilhaLida, par, 
 
 // ======================================================================= relatório em Excel
 const DESCRICAO_ABAS = {
+  Leitura_Rapida: "Textos prontos em linguagem simples: para a gestão, para artigo e para escolas e famílias.",
+  Grupos_e_Faixas: "Geo-helmintos, esquistossomose, protozoários, comensais e enterobiose, com as faixas de decisão da OMS e do Ministério da Saúde.",
+  Sensibilidade_Relativa: "Cada método comparado só no que se propõe a detectar, contra o padrão de referência composto.",
+  Concordancia_Metodos: "Kappa e teste de McNemar para cada par de métodos, por grupo de parasitos.",
+  Intensidade_KatoKatz: "Intensidade das infecções por helmintos (ovos por grama), pela classificação da OMS.",
+  Fatores_Associados: "Razão de prevalências e razões de chances (bruta e ajustada) das colunas extras da planilha.",
   Base_por_Crianca: "Uma linha por paciente, com o resultado consolidado de cada método e amostra.",
   Categoria_Amostragem: "Pacientes por profundidade de amostragem (fezes e lâmina, só fezes, só lâmina…).",
   Prevalencia_Geral: "Prevalências gerais com IC 95% (Wilson) e número de pacientes inconclusivos.",
@@ -674,11 +688,52 @@ export function agoraTexto(d = new Date()) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export async function relatorioExcel(m, cfgEstado, idade = null) {
+/** Abas da leitura de vigilância (vigilancia.js), acrescentadas ao relatório em Excel. */
+export function abasVigilancia(v) {
+  if (!v) return [];
+  const abas = [];
+  const t = v.textos;
+  abas.push(["Leitura_Rapida", [["publico", "texto"],
+    ...t.gestao.paragrafos.map((p) => ["Gestão", p]), ...t.pesquisa.paragrafos.map((p) => ["Artigo", p]),
+    ...t.comunidade.paragrafos.map((p) => ["Escolas e famílias", p]), ...t.comunidade.dicas.map((p) => ["Escolas e famílias (como se proteger)", p])]]);
+  if (v.grupos.length) {
+    abas.push(["Grupos_e_Faixas", [["grupo", "especies", "n_positivos", "n_base", "prevalencia", "ic95_inf", "ic95_sup", "faixa", "acao_de_referencia", "faixa_incerta_pelo_IC", "fonte"],
+      ...v.grupos.map((g) => [g.titulo, g.subtitulo, g.k, g.n, round1(g.prev), g.ic95_inf, g.ic95_sup,
+        g.ref ? g.faixa.rotulo : null, g.ref ? g.faixa.acao : null, g.ref ? (g.faixa.firme ? "Não" : "Sim") : null, g.ref ? g.ref.fonte : null])]]);
+  }
+  if (v.metodos) {
+    const mt = v.metodos;
+    abas.push(["Sensibilidade_Relativa", [["metodo", "grupo", "no_alvo_do_metodo", "positivos_padrao_composto", "encontrados_pelo_metodo", "sensibilidade_relativa", "ic95_inf", "ic95_sup"],
+      ...mt.linhas.flatMap((l) => mt.grupos.map((g) => {
+        const c = l.celulas[g];
+        return [l.metodo, g, c.alvo ? "Sim" : "Não", c.n, c.k, c.sens === null ? null : round1(c.sens), c.ic95_inf, c.ic95_sup];
+      }))]]);
+    abas.push(["Concordancia_Metodos", [["grupo", "par", "n", "ambos_pos", "so_1o_pos", "so_2o_pos", "ambos_neg", "concordancia", "kappa", "p_mcnemar"],
+      ...Object.entries(mt.pares).flatMap(([g, l]) => l.map((p) => [g, p.par, p.n, p.pp, p.pn, p.np, p.nn, round1(p.concordancia),
+        p.kappa === null ? null : Math.round(p.kappa * 1000) / 1000, Math.round(p.p_mcnemar * 10000) / 10000]))]]);
+  }
+  if (v.intensidade && v.intensidade.celulasComOpg) {
+    abas.push(["Intensidade_KatoKatz", [["especie", "positivos", "com_opg", "leve", "moderada", "intensa", "opg_mediano", "limite_moderada", "limite_intensa", "pct_moderada_ou_intensa", "ic95_inf", "ic95_sup"],
+      ...v.intensidade.especies.map((e) => [e.especie, e.positivos, e.comContagem, e.leve, e.moderada, e.intensa, e.mediana === null ? null : Math.round(e.mediana),
+        e.limites.moderada, e.limites.intensa, round1(e.prev_mod_int), e.mod_int_ic95[0], e.mod_int_ic95[1]])]]);
+  }
+  if (v.fatores) {
+    const r2 = (x) => (x === undefined || x === null ? null : Math.round(x * 100) / 100);
+    abas.push(["Fatores_Associados", [["desfecho", "variavel", "categoria", "referencia", "n", "positivos", "prevalencia", "rp_bruta", "rp_ic95_inf", "rp_ic95_sup",
+      "or_bruta", "or_ic95_inf", "or_ic95_sup", "or_ajustada", "or_aj_ic95_inf", "or_aj_ic95_sup", "p_qui_quadrado"],
+    ...v.fatores.desfechos.flatMap((d) => d.variaveis.flatMap((r) => r.niveis.map((x) => [d.desfecho.rotulo, r.rotulo, x.nivel, x.referencia ? "Sim" : "Não",
+      x.n, x.k, round1(x.prev), r2(x.rp), r2(x.rp_inf), r2(x.rp_sup), r2(x.or), r2(x.or_inf), r2(x.or_sup), r2(x.or_aj), r2(x.or_aj_inf), r2(x.or_aj_sup),
+      Math.round(r.p * 10000) / 10000])))]]);
+  }
+  return abas;
+}
+const round1 = (x) => Math.round(x * 10) / 10;
+
+export async function relatorioExcel(m, cfgEstado, idade = null, vig = null) {
   const ExcelJS = await carregarExcelJS();
   const wb = new ExcelJS.Workbook();
   wb.creator = "Pirajá";
-  const abas = abasRelatorio(m, cfgEstado, idade);
+  const abas = [...abasRelatorio(m, cfgEstado, idade), ...abasVigilancia(vig)];
   const wsCapa = wb.addWorksheet("Capa");
   for (const [nome, mat] of abas) {
     const ws = wb.addWorksheet(nome);

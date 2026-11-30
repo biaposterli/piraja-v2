@@ -4,6 +4,8 @@
 
 import { carregarScript } from "./tabela.js";
 import { COR, graficoEspecies, graficoTodos, colunas, rosca, linha, pontosIC } from "./graficos.js";
+import { decimalBR, textoBR } from "./util.js";
+import { n1, n2, pctBR, icBR, pBR, pTexto, ROTULO_ALVO } from "./vigilancia.js";
 import { analisarIdade } from "./idade.js";
 import { pivotMetodoEspecie, npRound1 } from "./relatorio.js";
 import { agoraTexto, LOGO_PNG, LOGOS_PARCEIROS } from "./planilhas.js";
@@ -135,6 +137,107 @@ function chartEspecies(d, titulo, larguraMm) {
   return svgNo(graficoEspecies(d, { ...OPCOES_PDF, largura: w, titulo, semLegenda: true, passo: 26, alturaBarra: 17 }), larguraMm);
 }
 
+// ---------------------------------------------------------------- vírgula decimal
+/** Troca o ponto decimal por vírgula em todos os textos e gráficos do PDF. */
+function emPortugues(no) {
+  if (typeof no === "string") return decimalBR(no);
+  if (Array.isArray(no)) return no.map(emPortugues);
+  if (no && typeof no === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(no)) {
+      if (k === "svg") out[k] = textoBR(v);
+      else if (k === "text" || k === "stack" || k === "columns" || k === "table" || k === "body" || k === "ul" || k === "ol") out[k] = emPortugues(v);
+      else out[k] = v;
+    }
+    return out;
+  }
+  return no;
+}
+
+// ---------------------------------------------------------------- vigilância
+function secoesVigilancia(c, v, inc) {
+  const t = v.textos;
+  const blocos = [["leitura_gestao", "Leitura rápida — para a gestão", t.gestao.paragrafos, null],
+    ["leitura_pesquisa", "Leitura rápida — para artigo (resultados)", t.pesquisa.paragrafos, null],
+    ["leitura_comunidade", "Leitura rápida — para escolas e famílias", t.comunidade.paragrafos, t.comunidade.dicas]];
+  for (const [id, titulo, paras, dicas] of blocos) {
+    if (!inc(id)) continue;
+    c.push(h2(titulo));
+    for (const p of paras) c.push(P(p), esp(1.2));
+    if (dicas && dicas.length) c.push(P("Como se proteger:", "body", { bold: true }), { ul: dicas.map((d) => P(d)), margin: [0, 1, 0, 2] });
+  }
+  if (inc("grupos") && (v.grupos.length || v.cobertura.length)) {
+    c.push(h2("Grupos de parasitos e decisões de controle"));
+    c.push(P("Espécies agrupadas pela forma de transmissão e comparadas com as faixas que orientam o tratamento coletivo. As faixas são referências de " +
+      "programas de saúde, definidas para populações e inquéritos específicos; a decisão de tratar é da vigilância local.", "small"), esp(1.5));
+    c.push(tabelaPdf(["Grupo", "Positivos / base", "Prevalência", "IC 95%", "Faixa e referência"],
+      v.grupos.map((g) => [{ text: [{ text: g.titulo, bold: true }, `\n${g.subtitulo}`] }, `${g.k} / ${g.n}`, pctBR(g.prev), icBR(g.ic95_inf, g.ic95_sup),
+        g.ref ? `${g.faixa.rotulo}: ${g.faixa.acao}${g.faixa.firme ? "" : " (IC cruza o limiar: classificação incerta)"}. Fonte: ${g.ref.fonte}.` : g.leitura]),
+      [34, 20, 18, 22, 80]));
+    for (const a of v.cobertura) c.push(esp(1.5), nota([{ text: "Limitação: ", bold: true }, a.texto]));
+  }
+}
+
+function secaoIntensidade(c, it) {
+  c.push(h2(`Intensidade da infecção (${it.metodo})`));
+  c.push(P(`Classificação da OMS pelos ovos por grama de fezes (OPG). Base: ${it.nBase} pacientes com resultado conclusivo no ${it.metodo}; ` +
+    "OPG de cada paciente = média das coletas (coleta negativa = 0).", "small"), esp(1.5));
+  c.push(tabelaPdf(["Espécie", "Positivos", "Com OPG", "Leve", "Moderada", "Intensa", "Limites (OPG)", "Moderada + intensa"],
+    it.especies.map((e) => [e.especie, e.positivos, e.comContagem, e.leve, e.moderada, e.intensa,
+      `${String(e.limites.moderada).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} / ${String(e.limites.intensa).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}`, `${pctBR(e.prev_mod_int)} (${icBR(...e.mod_int_ic95)})`]),
+    [38, 16, 16, 12, 16, 14, 26, 32]));
+  if (it.geoModInt) {
+    const g = it.geoModInt;
+    c.push(esp(1.5), nota([{ text: `Geo-helmintos em intensidade moderada ou intensa: ${pctBR(g.prev)}`, bold: true },
+      ` (${g.k} de ${g.n}; IC 95% ${icBR(g.ic95_inf, g.ic95_sup)}). Meta da OMS para 2030: menos de 2%.`]));
+  }
+}
+
+function secaoMetodosAlvo(c, mt) {
+  c.push(h2("O que cada método procura — sensibilidade relativa"));
+  c.push(P("Cada método comparado só no que se propõe a detectar, contra um padrão de referência composto (positivo para o grupo em qualquer " +
+    "método fecal). Como o padrão também é imperfeito, a sensibilidade é relativa. \"fora do alvo\" = o método não foi feito para aquele grupo.", "small"), esp(1.5));
+  c.push(tabelaPdf(["Método", ...mt.grupos.map((g) => ROTULO_ALVO[g])],
+    mt.linhas.map((l) => [l.metodo, ...mt.grupos.map((g) => {
+      const x = l.celulas[g];
+      if (!x.alvo) return "fora do alvo";
+      return x.sens === null ? "—" : `${n1(x.sens)}% (${x.k}/${x.n})`;
+    })]), [40, ...mt.grupos.map(() => 36)]));
+  const rot = { todos: "Qualquer parasito", ...ROTULO_ALVO };
+  for (const g of ["todos", ...mt.grupos]) {
+    const l = mt.pares[g];
+    if (!l || !l.length) continue;
+    c.push(h3(`Concordância entre pares — ${rot[g]}`));
+    c.push(tabelaPdf(["Par", "n", "Concordância", "Kappa", "Leitura", "Discordâncias", "p (McNemar)"],
+      l.map((p) => [p.par, p.n, `${n1(p.concordancia)}%`, n2(p.kappa), p.leitura, `${p.pn} / ${p.np}`, pBR(p.p_mcnemar)]),
+      [50, 12, 20, 14, 22, 20, 20]));
+  }
+  c.push(esp(1), P("Kappa (Landis e Koch, 1977): até 0,20 leve; 0,21–0,40 razoável; 0,41–0,60 moderada; 0,61–0,80 substancial; acima de 0,80 quase perfeita.", "small"));
+}
+
+function secaoFatores(c, f) {
+  c.push(h2("Fatores associados"));
+  c.push(P("Estudo transversal: associação, não causa. RP = razão de prevalências em relação à categoria de referência (a mais frequente), IC 95% de Katz; " +
+    "OR bruta (Woolf) e OR ajustada por regressão logística com todas as variáveis (IC 95% de Wald).", "small"));
+  for (const d of f.desfechos) {
+    c.push(h3(`${d.desfecho.rotulo} — ${d.k} de ${d.n} (${pctBR(d.prev)})`));
+    const temAj = d.ajustado && !d.ajustado.falhou;
+    for (const r of d.variaveis) {
+      c.push(P([{ text: r.rotulo, bold: true }, `  ·  ${pTexto(r.p)} (qui-quadrado, ${r.gl} gl)`], "body"), esp(0.8));
+      const fr = (x, a, b) => (x === undefined ? "—" : `${n2(x)} (${n2(a)}–${n2(b)})`);
+      c.push(tabelaPdf(["Categoria", "n", "Positivos", "Prevalência (IC 95%)", "RP bruta", "OR bruta", ...(temAj ? ["OR ajustada"] : [])],
+        r.niveis.map((x) => [x.nivel, x.n, x.k, `${pctBR(x.prev)} (${icBR(x.ic95_inf, x.ic95_sup)})`,
+          x.referencia ? "ref." : fr(x.rp, x.rp_inf, x.rp_sup), x.referencia ? "ref." : fr(x.or, x.or_inf, x.or_sup),
+          ...(temAj ? [x.referencia ? "ref." : fr(x.or_aj, x.or_aj_inf, x.or_aj_sup)] : [])]),
+        [30, 12, 16, 32, 28, 28, ...(temAj ? [28] : [])]), esp(1.5));
+    }
+    if (d.ajustado) {
+      c.push(P(d.ajustado.falhou ? "OR ajustada não calculada (poucos pacientes completos, separação ou falta de convergência)."
+        : `OR ajustada: ${d.ajustado.n} pacientes com todas as variáveis preenchidas (${d.ajustado.k} positivos).`, "small"));
+    }
+  }
+}
+
 // ---------------------------------------------------------------- seções
 function statTable(m) {
   const dom = new Set(m.metodos_ativos.map((x) => x[3]));
@@ -248,7 +351,7 @@ function secaoIdade(c, m, idade) {
   }
 }
 
-export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null } = {}) {
+export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vig = null } = {}) {
   // seções escolhidas na aba Exportar (sem opções = tudo, como antes)
   const inc = (id) => !opcoes || opcoes.secoes[id] !== false;
   const bairroMin = opcoes ? Math.max(1, opcoes.bairroMin || 1) : 1;
@@ -310,6 +413,9 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null } =
       `de ${m.lamina_only_conclusivo.length} pacientes conclusivos).`]));
   }
 
+  // leitura rápida e grupos (vigilância)
+  if (vig) secoesVigilancia(c, vig, inc);
+
   // fezes x lâmina, todos x somente patogênicos
   const dom = new Set(m.metodos_ativos.map((x) => x[3]));
   const lamNomes = m.metodos_ativos.filter((x) => x[3] === "lamina").map((x) => x[1]);
@@ -320,6 +426,8 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null } =
   if (inc("lamina")) secaoDominio(c, `Parasitos na lâmina (${lamNomes.join(" / ") || "Graham"}) — todos x somente patogênicos`, m.especies_lamina_resumo, lc.length,
     lc.filter((r) => r.positivo_lamina).length, m.prev_lamina, [m.prev_lamina_ic95_inf, m.prev_lamina_ic95_sup],
     m.n_lamina_patogenico, m.prev_lamina_patogenico, [m.prev_lamina_patogenico_ic95_inf, m.prev_lamina_patogenico_ic95_sup], dom.has("lamina"));
+
+  if (vig && vig.intensidade && vig.intensidade.celulasComOpg && inc("intensidade")) secaoIntensidade(c, vig.intensidade);
 
   // profundidade de amostragem
   if (inc("amostragem")) {
@@ -454,6 +562,9 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null } =
     }
   }
 
+  if (vig && vig.metodos && inc("metodos_alvo")) secaoMetodosAlvo(c, vig.metodos);
+  if (vig && vig.fatores && inc("fatores")) secaoFatores(c, vig.fatores);
+
   // nº de potes
   if (inc("potes")) {
     c.push(h2("Efeito do número de potes de fezes entregues"));
@@ -515,7 +626,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null } =
     },
     footer: (atual, total) => ({ text: `Pirajá · Entero — página ${atual} de ${total}`, alignment: "right", fontSize: 7, color: INK_FAINT,
       margin: [0, 18, 18 * MM, 0] }),
-    content: c,
+    content: emPortugues(c),
   };
   return new Promise((res, rej) => {
     try { pdfMake.createPdf(dd, null, FONTS, vfs).getBuffer((b) => res(new Uint8Array(b))); } catch (e) { rej(e); }

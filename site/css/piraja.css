@@ -430,3 +430,53 @@ a.pj-btn.sec { text-decoration: none; }
   body.barra-recolhida .pj-voltar { justify-content: center; padding: 9px 0; }
   body.barra-recolhida .pj-voltar span { display: none; }
 }
+
+/* ------------------------------------------------------------- vigilância (leitura, grupos, métodos, fatores) */
+.pj-leitura .pj-abas { margin-bottom: 12px; }
+.pj-leitura-texto { background: var(--superficie); border: 1px solid var(--linha); border-left: 3px solid var(--folha); border-radius: 10px; padding: 14px 18px; font-size: 15px; color: var(--tinta); max-width: 78ch; }
+.pj-leitura-texto p { margin: 0 0 9px; }
+.pj-leitura-texto p:last-child { margin-bottom: 0; }
+.pj-leitura-dicas-tit { font-weight: 600; color: var(--mata); margin-top: 12px !important; }
+.pj-leitura-dicas { margin: 4px 0 0; padding-left: 20px; }
+.pj-leitura-dicas li { margin: 3px 0; }
+.pj-leitura .pj-btn { margin-top: 10px; }
+
+.pj-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pj-grupo { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.pj-grupo .cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.pj-grupo .tit { font-family: var(--serif); font-weight: 600; color: var(--mata); font-size: 17px; }
+.pj-grupo .sub { font-size: 12.5px; color: var(--tinta-clara); }
+.pj-grupo .num { text-align: right; flex: 0 0 auto; }
+.pj-grupo .num .val { display: block; font-family: var(--serif); font-weight: 600; color: var(--mata); font-size: 28px; line-height: 1.1; }
+.pj-grupo .num .leg { font-size: 11.5px; color: var(--tinta-clara); }
+.pj-grupo-leitura { margin: 2px 0 0; font-size: 13px; color: var(--tinta-suave); }
+.pj-componentes { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--tinta-suave); }
+.pj-componentes b { color: var(--tinta); font-weight: 600; }
+.pj-regua { position: relative; height: 34px; margin: 6px 2px 12px; }
+.pj-regua .seg { position: absolute; top: 8px; height: 12px; }
+.pj-regua .seg.n0 { background: #E3EEE8; border-radius: 6px 0 0 6px; }
+.pj-regua .seg.n1 { background: #F1DCC8; }
+.pj-regua .seg.n2 { background: #E2B9A4; border-radius: 0 6px 6px 0; }
+.pj-regua .ic { position: absolute; top: 13px; height: 2px; background: var(--tinta); min-width: 2px; }
+.pj-regua .ponto { position: absolute; top: 6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--mata); border: 2px solid var(--superficie); box-shadow: 0 0 0 1px var(--mata); cursor: default; }
+.pj-regua .marca { position: absolute; top: 22px; transform: translateX(-50%); font-size: 10.5px; color: var(--tinta-clara); }
+.pj-regua .marca::before { content: ""; position: absolute; left: 50%; top: -15px; height: 14px; border-left: 1px dashed var(--tinta-clara); }
+.pj-decisao { border-radius: 8px; padding: 9px 12px; font-size: 13.5px; border-left: 3px solid; margin: 4px 0; }
+.pj-decisao.n0 { background: var(--folha-tinta); border-color: var(--folha); color: var(--mata); }
+.pj-decisao.n1 { background: #FBF1DC; border-color: #C99A2E; color: #5A4511; }
+.pj-decisao.n2 { background: var(--cobre-tinta); border-color: var(--cobre); color: #5E2A18; }
+.pj-decisao .incerto { display: block; margin-top: 4px; font-size: 12.5px; }
+
+.pj-sens td.fora { color: var(--tinta-clara); font-size: 11.5px; font-style: italic; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(122, 133, 127, .08) 6px 12px); }
+.pj-sens td .n { display: block; font-size: 10.5px; color: inherit; opacity: .75; }
+.pj-sens tbody th .desc { display: block; font-size: 11.5px; color: var(--tinta-clara); white-space: normal; }
+.pj-calor tr.poucos th, .pj-calor tr.poucos td { opacity: .5; }
+.pj-amostra-poucos { opacity: .55; font-weight: 600; }
+.pj-exemplo { max-width: 80ch; }
+
+.pj-fator { margin: 18px 0 6px; }
+.pj-fator .pj-p { font-family: var(--sans); font-weight: 400; font-size: 12.5px; color: var(--tinta-clara); margin-left: 8px; }
+
+.pj-aviso-offline { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pj-aviso-acoes { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.pj-sens { width: 100%; }
