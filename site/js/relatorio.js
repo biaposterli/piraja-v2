@@ -2,7 +2,7 @@
 
 import { esc, textoBR, nomeCientificoHtml, literal } from "./util.js";
 import { tabela, comIC, textoIC } from "./tabelas.js";
-import { COR, COR_CATEGORIA, graficoEspecies, graficoTodos, colunas, barrasH, linha, funil, pontosIC } from "./graficos.js";
+import { COR, COR_CATEGORIA, graficoEspecies, graficoTodos, colunas, barrasH, linha, funil, pontosIC, partesSvg } from "./graficos.js";
 import { analisarIdade } from "./idade.js";
 import { SECOES_PDF, lerOpcoesPdf } from "./opcoes-pdf.js";
 import { icones } from "./ilustracoes.js";
@@ -77,7 +77,23 @@ let _gseq = 0;
 export function grafico(fn) {
   const id = `g${++_gseq}`;
   _graficos.set(id, fn);
-  return `<div class="pj-grafico-box" data-g="${id}"></div>`;
+  return `<div class="pj-grafico-fig"><div class="pj-grafico-box" data-g="${id}"></div>${botoesBaixar(id)}</div>`;
+}
+/** Só os botões de baixar, para um desenho que na tela é feito em HTML (ex.: barra de partes). */
+function soBaixar(fn) {
+  const id = `g${++_gseq}`;
+  _graficos.set(id, fn);
+  return botoesBaixar(id);
+}
+function botoesBaixar(id) {
+  return `<div class="pj-grafico-acoes"><span>Baixar gráfico:</span>` +
+    `<button type="button" class="pj-btn sec peq" data-acao="baixar-grafico" data-g="${id}" data-formato="png" title="Imagem PNG em alta resolução (300 dpi), para documentos e apresentações">PNG</button>` +
+    `<button type="button" class="pj-btn sec peq" data-acao="baixar-grafico" data-g="${id}" data-formato="svg" title="Vetor SVG: amplia sem perder qualidade e pode ser editado (Inkscape, Illustrator)">SVG</button></div>`;
+}
+/** SVG de um gráfico do relatório numa largura fixa (para baixar), já com vírgula decimal. */
+export function svgDoGrafico(id, largura = 900) {
+  const fn = _graficos.get(id);
+  return fn ? textoBR(fn(largura)) : null;
 }
 /** Desenha (ou redesenha, se a largura mudou) os gráficos visíveis dentro de raiz. */
 export function desenharGraficos(raiz = document) {
@@ -130,6 +146,9 @@ function blocoDominio(titulo, legenda, esp, nBase, nPos, prev, ic, nPat, prevPat
   return h;
 }
 
+const partesPoli = (m) => [{ rotulo: "Negativo", valor: m.neg, cor: COR.SALVIA }, { rotulo: "Monoparasitismo", valor: m.mono, cor: COR.FOLHA },
+  { rotulo: "Poliparasitismo", valor: m.poli, cor: COR.MATA }];
+
 /** Barra única dividida em partes (≤ 4), com rótulos abaixo — substitui a rosca. */
 function barraPartes(partes) {
   const tot = partes.reduce((t, p) => t + p.valor, 0) || 1;
@@ -139,6 +158,15 @@ function barraPartes(partes) {
 }
 
 // ---------------------------------------------------------------- abas
+/** Cartão de destaque do mapa (o interruptor #mapa-on continua sendo o controle). */
+function cartaoMapa() {
+  return `<div class="pj-cartao-mapa" id="cartao-mapa"><div class="ilus">${icones.mapa("#F4F1EA")}</div>` +
+    `<div class="txt"><div class="tit">Mapa da prevalência</div>` +
+    `<p>Veja no mapa onde estão os casos, por município ou por bairro de moradia. Sai uma figura pronta para artigo (PNG ou TIFF, 300 dpi) e um mapa interativo para explorar.</p>` +
+    `<label class="pj-toggle pj-toggle-grande"><input type="checkbox" id="mapa-on"> <span data-rotulo-mapa>Gerar mapa</span></label></div></div>` +
+    `<p class="pj-legenda pj-status-mapas" data-status-mapas hidden></p><div id="painel-mapa"></div>`;
+}
+
 function abaGeral(m, vig = null) {
   const dom = new Set(m.metodos_ativos.map((x) => x[3]));
   const temF = dom.has("fecal"), temL = dom.has("lamina");
@@ -175,8 +203,9 @@ function abaGeral(m, vig = null) {
 
   // território
   if (m.tem_territorio) {
-    h += `<div class="pj-secao">` + secaoTitulo("Prevalência por território (moradia)",
+    h += `<div class="pj-secao" id="secao-territorio">` + secaoTitulo("Prevalência por território (moradia)",
       "Pacientes com resultado conclusivo, agrupados pelo bairro e município onde moram. Positivo = qualquer parasito em qualquer tipo de amostra (mesma base da prevalência combinada). IC95% pelo método de Wilson.");
+    h += cartaoMapa();
     const colsT = (nivel) => [
       ...(nivel === "bairro" ? [{ k: "bairro", t: "Bairro", literal: true }] : []), { k: "municipio", t: "Município", literal: true }, { k: "uf", t: "UF" },
       { k: "n_pacientes", t: "Pacientes", tipo: "int" }, { k: "n_positivos", t: "Positivos", tipo: "int" },
@@ -198,9 +227,7 @@ function abaGeral(m, vig = null) {
       av.push(`${inc.length} paciente(s) com bairro/município diferentes entre as coletas — foi usado o da primeira linha (${inc.slice(0, 10).join(", ")}${inc.length > 10 ? "…" : ""})`);
     }
     if (av.length) h += `<div class="pj-legenda">Atenção: ${esc(av.join("; "))}.</div>`;
-    h += `<div style="margin-top:14px"><label class="pj-toggle" data-dica="Mapa de prevalência por município ou bairro de residência, no padrão cartográfico (para artigo) e interativo. Opcional.">` +
-      `<input type="checkbox" id="mapa-on"> ${icones.mapa()} Gerar mapa</label></div>` +
-      `<p class="pj-legenda pj-status-mapas" data-status-mapas hidden></p><div id="painel-mapa"></div></div>`;
+    h += `</div>`;
   }
   return h;
 }
@@ -223,8 +250,7 @@ function abaEspecies(m, vig = null) {
 
   // mono x poli
   h += `<div class="pj-secao">${secaoTitulo("Mono x poliparasitismo", "Base: espécies de origem fecal.")}` +
-    barraPartes([{ rotulo: "Negativo", valor: m.neg, cor: COR.SALVIA }, { rotulo: "Monoparasitismo", valor: m.mono, cor: COR.FOLHA },
-      { rotulo: "Poliparasitismo", valor: m.poli, cor: COR.MATA }]) +
+    barraPartes(partesPoli(m)) + soBaixar((w) => partesSvg(partesPoli(m), { largura: Math.min(w, 760), titulo: "Mono x poliparasitismo (espécies de origem fecal)" })) +
     `<div style="margin-top:16px">${subTitulo("Combinações mais frequentes")}` +
     (m.combos_resumo.length ? tabela([{ k: "combinacao", t: "Combinação", quebra: true }, { k: "n", t: "Pacientes", tipo: "int" }], m.combos_resumo, { altura: 300 })
       : info("Nenhuma coinfecção registrada.")) + `</div></div>`;
@@ -438,6 +464,7 @@ function abaPadroes(m) {
   const r = analisarPadroes(m);
   let h = `<div class="pj-secao">` + secaoTitulo("Padrões territoriais",
     "Leitura exploratória dos municípios de moradia, sempre com fezes e lâmina separadas. Não muda nenhuma prevalência do relatório. Os pacientes vêm da amostra do levantamento (por exemplo, creches ou escolas), que não representa necessariamente a população do município: use estes gráficos para levantar hipóteses, não para classificar municípios.");
+  h += `<div class="pj-alerta info pj-cta-mapa">Quer ver estes municípios num mapa? <button type="button" class="pj-btn peq" data-acao="ir-mapa">${icones.mapa("#F4F1EA")} Gerar mapa</button></div>`;
   h += blocoFunil(r.fezes, "Fezes — municípios em relação à média do levantamento", "Potes", "fezes");
   h += `<div class="pj-espaco"></div>` + blocoFunil(r.lamina, "Lâmina — municípios em relação à média do levantamento", "Lâminas", "lâmina");
   h += `<div class="pj-espaco"></div>` + blocoCalor(r.calor);

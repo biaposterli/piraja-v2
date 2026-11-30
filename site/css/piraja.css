@@ -480,3 +480,23 @@ a.pj-btn.sec { text-decoration: none; }
 .pj-aviso-offline { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .pj-aviso-acoes { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pj-sens { width: 100%; }
+
+/* ------------------------------------------------------------- baixar gráficos e mapa em destaque */
+.pj-grafico-fig { margin: 0 0 6px; }
+.pj-grafico-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin: 6px 0 4px; font-size: 12px; color: var(--tinta-clara); }
+.pj-grafico-acoes .pj-btn.peq { padding: 3px 10px; font-size: 12px; }
+.pj-cartao-mapa { display: flex; gap: 18px; align-items: center; background: var(--mata); color: rgba(244, 241, 234, .86); border-radius: 14px; padding: 18px 22px; margin: 8px 0 16px; }
+.pj-cartao-mapa .ilus { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 16px; background: rgba(244, 241, 234, .1); display: grid; place-items: center; }
+.pj-cartao-mapa .ilus svg { width: 38px; height: 38px; }
+.pj-cartao-mapa .tit { font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--papel); }
+.pj-cartao-mapa p { margin: 4px 0 10px; font-size: 14px; max-width: 70ch; }
+.pj-toggle-grande { background: var(--papel); color: var(--mata); border-radius: 999px; padding: 8px 18px 8px 10px; font-size: 15px; margin: 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
+.pj-toggle-grande:hover { background: var(--cobre-claro); }
+.pj-toggle-grande input { width: 44px; height: 24px; }
+.pj-toggle-grande input::after { width: 18px; height: 18px; }
+.pj-toggle-grande input:checked::after { left: 23px; }
+.pj-cta-mapa { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.pj-subnav button.pj-subnav-mapa { display: flex; align-items: center; gap: 6px; color: var(--cobre-claro); font-weight: 600; }
+.pj-subnav button.pj-subnav-mapa svg { width: 16px; height: 16px; }
+@media (max-width: 560px) { .pj-cartao-mapa { flex-direction: column; align-items: flex-start; padding: 16px; } .pj-cartao-mapa .ilus { width: 48px; height: 48px; } }
+@media print { .pj-grafico-acoes, .pj-cartao-mapa .pj-toggle-grande, .pj-cta-mapa { display: none !important; } }

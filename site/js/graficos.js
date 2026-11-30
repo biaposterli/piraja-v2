@@ -441,3 +441,36 @@ export function pontosIC(grupos, series, o = {}) {
   if (o.tituloX) s += `<text x="${((margemEsq + W) / 2).toFixed(1)}" y="${H - 6}" font-size="${tam - 1}" fill="${COR.TINTA_SUAVE}" text-anchor="middle">${esc(o.tituloX)}</text>`;
   return s + "</svg>";
 }
+
+// ---------------------------------------------------------------------------
+// barra única dividida em partes (ex.: mono x poliparasitismo), versão SVG
+// partes: [{ rotulo, valor, cor }]
+// ---------------------------------------------------------------------------
+export function partesSvg(partes, o = {}) {
+  const tam = o.fonte || 12;
+  const W = o.largura || 640;
+  const tot = partes.reduce((t, p) => t + p.valor, 0) || 1;
+  let y = 6;
+  let s = "";
+  if (o.titulo) { s += `<text x="0" y="${y + tam}" font-size="${tam + 1}" font-weight="bold" fill="${COR.MATA}">${esc(o.titulo)}</text>`; y += tam + 14; }
+  const alt = 26;
+  let x = 0;
+  for (const p of partes) {
+    if (!p.valor) continue;
+    const w = (W * p.valor) / tot;
+    s += `<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(0, w - 2).toFixed(1)}" height="${alt}" rx="3" fill="${p.cor}"/>`;
+    x += w;
+  }
+  y += alt + 18;
+  let cx = 0;
+  for (const p of partes) {
+    const txt = `${(100 * p.valor / tot).toFixed(1)}% ${p.rotulo} (${p.valor})`;
+    const larg = tam + 6 + larguraTexto(txt, tam) + 18;
+    if (cx + larg > W && cx > 0) { cx = 0; y += tam + 10; }
+    s += `<rect x="${cx}" y="${y - tam + 2}" width="${tam}" height="${tam}" rx="2" fill="${p.cor}"/>` +
+      `<text x="${cx + tam + 6}" y="${y}" font-size="${tam}" fill="${COR.TINTA}">${esc(txt)}</text>`;
+    cx += larg;
+  }
+  const H = y + 10;
+  return cabecalhoSvg(W, H, o.fundo) + s + "</svg>";
+}
