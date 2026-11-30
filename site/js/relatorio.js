@@ -19,8 +19,8 @@ export function npRound1(v) {
 }
 
 export function formatIC(inf, sup) {
-  if (inf === null || inf === undefined || sup === null || sup === undefined) return "IC95% não calculável (n=0)";
-  return `IC95%: ${inf.toFixed(1)}–${sup.toFixed(1)}%`;
+  if (inf === null || inf === undefined || sup === null || sup === undefined) return "IC 95% não calculável (n = 0)";
+  return `IC 95%: ${inf.toFixed(1)}–${sup.toFixed(1)}%`;
 }
 const prevValor = (prev, n) => (n ? `${prev.toFixed(1)}%` : "—");
 function prevLegenda(inf, sup, n, temMetodo, dominio) {
@@ -60,7 +60,7 @@ function cartaoDominio(titulo, dica, n, temMetodo, nomeDominio, prev, ic, prevPa
   if (!temMetodo || !n) {
     return metrica(titulo, "—", prevLegenda(null, null, n, temMetodo, nomeDominio), dica);
   }
-  const ic1 = (a, b) => (a === null || a === undefined ? "" : `IC95% ${a.toFixed(1)}–${b.toFixed(1)}`);
+  const ic1 = (a, b) => (a === null || a === undefined ? "" : `IC 95%: ${a.toFixed(1)}–${b.toFixed(1)}%`);
   const iguais = prev === prevPat;
   const par = iguais
     ? `<div><div class="val">${prev.toFixed(1)}%</div><div class="leg">todos os achados são patogênicos · ${ic1(...ic)}</div></div>`
@@ -142,7 +142,7 @@ function blocoDominio(titulo, legenda, esp, nBase, nPos, prev, ic, nPat, prevPat
       `<div data-painel="${g}-todos" data-grupo="${g}">${graficoEspeciesTela(esp, false, "Nenhum parasito detectado.")}</div>` +
       `<div data-painel="${g}-pat" data-grupo="${g}" hidden>${graficoEspeciesTela(esp, true, "Nenhum parasito patogênico detectado.")}</div>`;
   }
-  h += expansivel("Tabela por espécie com IC95% (Wilson)", tabela(COLS_ESPECIE, comIC(esp)));
+  h += expansivel("Tabela por espécie com IC 95% (Wilson)", tabela(COLS_ESPECIE, comIC(esp)));
   return h;
 }
 
@@ -171,14 +171,14 @@ function abaGeral(m, vig = null) {
   const dom = new Set(m.metodos_ativos.map((x) => x[3]));
   const temF = dom.has("fecal"), temL = dom.has("lamina");
   const nF = m.fecal_conclusivo.length, nL = m.lamina_conclusivo.length, nC = m.combinada_base.length;
-  let h = blocoLeitura(vig) + `<div class="pj-secao">${secaoTitulo("Resumo executivo")}<div class="pj-cols c3">` +
-    cartaoDominio("Fezes", "Base: pacientes com resultado CONCLUSIVO em pelo menos um método fecal presente nesta planilha. Achados exclusivos de métodos de lâmina não entram aqui. Pacientes com todos os resultados fecais marcados como 'Amostra insuficiente' são excluídos do denominador (não contam como negativos). 'Só patogênicos' conta pacientes com ao menos um parasito classificado como patogênico no passo 03. IC95% pelo método de Wilson.",
+  let h = `<div class="pj-secao">${secaoTitulo("Resumo executivo")}<div class="pj-cols c3">` +
+    cartaoDominio("Fezes", "Base: pacientes com resultado CONCLUSIVO em pelo menos um método fecal presente nesta planilha. Achados exclusivos de métodos de lâmina não entram aqui. Pacientes com todos os resultados fecais marcados como 'Amostra insuficiente' são excluídos do denominador (não contam como negativos). 'Só patogênicos' conta pacientes com ao menos um parasito classificado como patogênico no passo 03. IC 95% pelo método de Wilson.",
       nF, temF, "amostra fecal", m.prev_fecal, [m.prev_fecal_ic95_inf, m.prev_fecal_ic95_sup], m.prev_fecal_patogenico, [m.prev_fecal_patogenico_ic95_inf, m.prev_fecal_patogenico_ic95_sup]) +
-    cartaoDominio("Lâmina (todos os pacientes)", "Base: TODOS os pacientes com resultado conclusivo do(s) método(s) de lâmina desta planilha (Graham) — tenham entregado só a lâmina ou fezes e lâmina. Reflete tipicamente Enterobius vermicularis. IC95% pelo método de Wilson.",
+    cartaoDominio("Lâmina (todos os pacientes)", "Base: TODOS os pacientes com resultado conclusivo do(s) método(s) de lâmina desta planilha (Graham) — tenham entregado só a lâmina ou fezes e lâmina. Reflete tipicamente Enterobius vermicularis. IC 95% pelo método de Wilson.",
       nL, temL, "lâmina", m.prev_lamina, [m.prev_lamina_ic95_inf, m.prev_lamina_ic95_sup], m.prev_lamina_patogenico, [m.prev_lamina_patogenico_ic95_inf, m.prev_lamina_patogenico_ic95_sup]) +
     metrica("Combinada (fezes ou lâmina)", prevValor(m.prev_combinada, nC),
       `${prevLegenda(m.prev_combinada_ic95_inf, m.prev_combinada_ic95_sup, nC, true, "nenhum domínio")} · mistura tipos de amostra, use com cautela`,
-      "Todos os pacientes com pelo menos um resultado conclusivo, em qualquer domínio (fezes e/ou lâmina) — mistura profundidades diagnósticas diferentes. IC95% calculado pelo método de Wilson.") +
+      "Todos os pacientes com pelo menos um resultado conclusivo, em qualquer domínio (fezes e/ou lâmina) — mistura profundidades diagnósticas diferentes. IC 95% calculado pelo método de Wilson.") +
     `</div>`;
 
   const itens = [];
@@ -193,18 +193,23 @@ function abaGeral(m, vig = null) {
   }
   h += notas(itens) + `</div>`;
 
-  // grupos de parasitos e faixas de decisão (OMS / Ministério da Saúde)
-  h += blocoGrupos(vig);
+  // leitura em linguagem simples (logo depois dos números)
+  h += blocoLeitura(vig);
 
   // profundidade de amostragem: uma faixa com as quatro categorias
   const cat = CATEGORIAS_AMOSTRAGEM.map((c) => ({ c, n: m.cat_counts[c], p: npRound1(100 * m.cat_counts[c] / m.total) }));
   h += `<div class="pj-secao">${subTitulo("Material entregue por paciente")}<div class="pj-faixa">` +
     cat.map((x) => `<div><span class="v">${x.n}</span><span class="p">${x.p.toFixed(1)}%</span><span class="r">${esc(x.c)}</span></div>`).join("") + `</div></div>`;
 
-  // território
-  if (m.tem_territorio) {
+  return h;
+}
+
+/** Tabelas de prevalência por município e bairro, com o mapa em destaque. */
+function blocoTerritorio(m) {
+  let h = "";
+  {
     h += `<div class="pj-secao" id="secao-territorio">` + secaoTitulo("Prevalência por território (moradia)",
-      "Pacientes com resultado conclusivo, agrupados pelo bairro e município onde moram. Positivo = qualquer parasito em qualquer tipo de amostra (mesma base da prevalência combinada). IC95% pelo método de Wilson.");
+      "Pacientes com resultado conclusivo, agrupados pelo bairro e município onde moram. Positivo = qualquer parasito em qualquer tipo de amostra (mesma base da prevalência combinada). IC 95% pelo método de Wilson.");
     h += cartaoMapa();
     const colsT = (nivel) => [
       ...(nivel === "bairro" ? [{ k: "bairro", t: "Bairro", literal: true }] : []), { k: "municipio", t: "Município", literal: true }, { k: "uf", t: "UF" },
@@ -217,7 +222,7 @@ function abaGeral(m, vig = null) {
       `<button class="pj-aba" role="tab" aria-selected="false" data-aba="terr-bai">Por bairro</button></div>` +
       `<div data-painel="terr-mun" data-grupo="terr">${tm.length ? tabela(colsT("municipio"), comIC(tm)) : info("Nenhum paciente com município preenchido.")}</div>` +
       `<div data-painel="terr-bai" data-grupo="terr" hidden>${tb.length ? tabela(colsT("bairro"), comIC(tb)) +
-        (pequenos ? `<div class="pj-legenda">${pequenos} bairro(s) com menos de 10 pacientes: a prevalência desses bairros é pouco precisa (veja a largura do IC95%).</div>` : "")
+        (pequenos ? `<div class="pj-legenda">${pequenos} bairro(s) com menos de 10 pacientes: a prevalência desses bairros é pouco precisa (veja a largura do IC 95%).</div>` : "")
         : info("Nenhum paciente com bairro preenchido.")}</div>`;
     const av = [];
     if (m.territorio_sem_bairro) av.push(`${m.territorio_sem_bairro} paciente(s) sem bairro preenchido ficaram fora da tabela por bairro`);
@@ -232,6 +237,18 @@ function abaGeral(m, vig = null) {
   return h;
 }
 
+function abaTerritorio(m) {
+  return blocoTerritorio(m) + abaPadroes(m);
+}
+
+function abaVigilancia(vig) {
+  return blocoGrupos(vig) + blocoIntensidade(vig);
+}
+
+function abaDados(m, idade, vig) {
+  return abaExportar(m, idade, vig) + abaBase(m);
+}
+
 function abaEspecies(m, vig = null) {
   const fec = m.metodos_ativos.filter((x) => x[3] === "fecal").map((x) => x[1]);
   const lam = m.metodos_ativos.filter((x) => x[3] === "lamina").map((x) => x[1]);
@@ -241,7 +258,6 @@ function abaEspecies(m, vig = null) {
     `Métodos de fezes: ${fec.join(", ") || "—"}. Base: pacientes com resultado conclusivo nas fezes; um paciente conta uma vez por espécie, mesmo que ela tenha aparecido em mais de uma coleta ou método. Achados da lâmina não entram aqui.`,
     m.especies_resumo, fc.length, fc.filter((r) => r.positivo_fecal).length, m.prev_fecal, [m.prev_fecal_ic95_inf, m.prev_fecal_ic95_sup],
     m.n_fecal_patogenico, m.prev_fecal_patogenico, [m.prev_fecal_patogenico_ic95_inf, m.prev_fecal_patogenico_ic95_sup], fec.length > 0) + `</div>`;
-  h += blocoIntensidade(vig);
   h += `<div class="pj-secao">` + blocoDominio(
     `Lâmina (${lam.join(" / ") || "Graham"})`,
     "Base: pacientes com resultado conclusivo na lâmina (fita/swab perianal). Analisada separadamente das fezes, porque a lâmina pesquisa um conjunto diferente de parasitos (tipicamente Enterobius vermicularis).",
@@ -262,9 +278,10 @@ function abaEspecies(m, vig = null) {
     const piv = pivotMetodoEspecie(m);
     const vmax = Math.max(1, ...piv.flatMap((r) => m.metodos_ativos_nomes.map((_, i) => r[`m${i}`] ?? 0)));
     const celula = (v) => (v === null || v === undefined ? `<span class="pj-vazio">·</span>`
-      : `<span class="pj-celula" style="--a:${(0.06 + 0.7 * v / vmax).toFixed(2)}"${v / vmax > 0.6 ? " data-escuro" : ""}>${v.toFixed(1)}</span>`);
+      : `<span class="pj-celula" style="--a:${(0.08 + 0.64 * v / vmax).toFixed(2)}">${v.toFixed(1)}</span>`);
+    h += `<div class="pj-calor-leg"><span class="rot">Cor:</span><span class="pj-calor-rampa" aria-hidden="true"></span><span class="ext">0% a ${vmax.toFixed(1)}% (mesma escala em toda a tabela)</span></div>`;
     h += tabela([{ k: "especie", t: "Espécie" }, ...m.metodos_ativos_nomes.map((nm, i) => ({ k: `m${i}`, t: nm, tipo: "pct", fmt: celula }))], piv);
-    h += expansivel("Ver com intervalos de confiança (IC95%, Wilson)", tabela([
+    h += expansivel("Ver com intervalos de confiança (IC 95%, Wilson)", tabela([
       { k: "metodo", t: "Método" }, { k: "especie", t: "Espécie" }, { k: "n", t: "N", tipo: "int" },
       { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "categoria", t: "Categoria", tipo: "cat" }, { k: "ic", t: "IC 95%" }],
     comIC(m.metodo_especie_resumo)));
@@ -278,7 +295,7 @@ function abaEspecies(m, vig = null) {
     `</div><div>` + tabela([
     { k: "especie", t: "Espécie" }, { k: "categoria", t: "Categoria", tipo: "cat" }, { k: "dominio", t: "Amostra" }, { k: "n", t: "N", tipo: "int" },
     { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "base_n", t: "Base N", tipo: "int" }, { k: "metodos", t: "Método(s)" }, { k: "ic", t: "IC 95%" }],
-  comIC(m.todos_parasitos_resumo)) + `<div class="pj-legenda">IC95% pelo método de Wilson, calculado sobre o denominador (Base N) de cada espécie.</div></div></div>`;
+  comIC(m.todos_parasitos_resumo)) + `<div class="pj-legenda">IC 95% pelo método de Wilson, calculado sobre o denominador (Base N) de cada espécie.</div></div></div>`;
   h += expansivel("Visão unificada — fezes e lâmina num só gráfico", corpo);
   return h;
 }
@@ -314,7 +331,7 @@ function abaMetodos(m, vig = null) {
     }
     h += `</div>`;
   } else h += info("Nenhum método detectado nesta planilha.");
-  h += expansivel("Tabela por método com IC95% (Wilson)", tabela([
+  h += expansivel("Tabela por método com IC 95% (Wilson)", tabela([
     { k: "metodo", t: "Método" }, { k: "amostra_biologica", t: "Amostra" }, { k: "n_pacientes_testaveis", t: "Testáveis", tipo: "int" },
     { k: "n_pacientes_positivas", t: "Positivos", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivos", tipo: "int" },
     { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "ic", t: "IC 95%" }], comIC(m.metodos_resumo)));
@@ -387,6 +404,26 @@ function abaBase(m) {
 
 // ---------------------------------------------------------------- padrões (exploratório)
 const N_POUCOS = 20; // abaixo disso, a linha do mapa de calor fica esmaecida
+
+/** Marca da categoria no cabeçalho dos mapas de calor: forma + cor (não só cor). */
+const CLASSE_CAT = { "Patogênico": "pat", "Comensal": "com", "Não classificado": "nc" };
+export const catPonto = (cat) => `<span class="pj-cat-ponto ${CLASSE_CAT[cat] || "nc"}" aria-hidden="true"></span>`;
+const legendaCategorias = () => `${catPonto("Patogênico")} patogênico · ${catPonto("Comensal")} comensal · ${catPonto("Não classificado")} não classificado`;
+
+/** Célula de mapa de calor com as duas escalas: por coluna (padrão) e única. */
+function celulaCalor(v, aCol, aGlob) {
+  // até 0,72 de opacidade o texto escuro mantém contraste ≥ 4,5:1 (por isso não há texto branco)
+  const a = (x) => (0.08 + 0.64 * x).toFixed(2);
+  return `<td class="num" style="--a:${a(aCol)}" data-a="${a(aCol)}" data-ag="${a(aGlob)}">${v.toFixed(1)}</td>`;
+}
+/** Legenda de cores do mapa de calor + escolha da escala. */
+function legendaCalor(maxGlob, rotuloColuna) {
+  return `<div class="pj-calor-leg"><span class="rot">Cor:</span><span class="pj-calor-rampa" aria-hidden="true"></span>` +
+    `<span class="ext" data-ext-col>de menor a maior <b>${esc(rotuloColuna)}</b></span>` +
+    `<span class="ext" data-ext-glob hidden>0% a ${maxGlob.toFixed(1)}% (mesma escala em todas as colunas)</span>` +
+    `<span class="pj-calor-escala" role="group" aria-label="Escala de cor"><button type="button" class="pj-btn sec peq" data-acao="escala-calor" data-escala="col" aria-pressed="true">Por coluna</button>` +
+    `<button type="button" class="pj-btn sec peq" data-acao="escala-calor" data-escala="glob" aria-pressed="false">Escala única</button></span></div>`;
+}
 const abrevEspecie = (e) => {
   const p = e.split(" ");
   return p.length === 2 && !/^sp\.?$/.test(p[1]) ? `${p[0][0]}. ${p[1]}` : e;
@@ -445,15 +482,16 @@ function blocoFunil(f, titulo, rotuloEsforco, nomeAmostra) {
 function blocoCalor(c) {
   let h = subTitulo("Espécies por município (fezes)");
   if (!c) return h + info(`O mapa de calor precisa de pelo menos 2 municípios com ${N_MIN_CALOR} ou mais pacientes conclusivos nas fezes.`);
-  const cab = c.especies.map((e) => `<th class="num" title="${esc(e.especie)} · ${esc(e.categoria)}"><span class="pj-cat-ponto" style="background:${COR_CATEGORIA[e.categoria] || COR.SALVIA}"></span>${nomeCientificoHtml(abrevEspecie(e.especie))}</th>`).join("");
+  const cab = c.especies.map((e) => `<th class="num" title="${esc(e.especie)} · ${esc(e.categoria)}">${catPonto(e.categoria)}${nomeCientificoHtml(abrevEspecie(e.especie))}</th>`).join("");
+  const maxGlob = Math.max(0.1, ...c.linhas.flatMap((l) => l.valores));
   const REG = ["", "Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"];
   let regAnt = null;
   const corpo = c.linhas.map((l) => (l.regiao !== regAnt && (regAnt = l.regiao) ? `<tr class="reg"><th colspan="${c.especies.length + 1}">${REG[l.regiao] || "Sem UF"}</th></tr>` : "") + `<tr${l.n < N_POUCOS ? ' class="poucos"' : ""}><th scope="row">${literal(l.nome)} <span class="n">${l.n}</span></th>` + l.valores.map((v, j) => {
     const a = c.maxCol[j] ? v / c.maxCol[j] : 0;
-    return v ? `<td class="num" style="--a:${(0.05 + 0.55 * a).toFixed(2)}"${a > 0.75 ? ' data-escuro=""' : ""}>${v.toFixed(1)}</td>` : `<td class="num zero">·</td>`;
+    return v ? celulaCalor(v, a, v / maxGlob) : `<td class="num zero">·</td>`;
   }).join("") + `</tr>`).join("");
-  h += `<div class="pj-legenda">Prevalência (%) de cada espécie em cada município, agrupados por região. A cor compara os municípios <b>dentro de cada espécie</b>: a célula mais escura é onde aquela espécie foi mais frequente. Ponto colorido no cabeçalho: <span class="pj-cat-ponto" style="background:${COR.COBRE}"></span> patogênico, <span class="pj-cat-ponto" style="background:${COR.FOLHA}"></span> comensal, <span class="pj-cat-ponto" style="background:${COR.SALVIA}"></span> não classificado.</div>`;
-  h += `<div class="pj-tabela-wrap pj-calor-wrap"><table class="pj-calor"><thead><tr><th>Município <span class="n">n</span></th>${cab}</tr></thead><tbody>${corpo}</tbody></table></div>`;
+  h += `<div class="pj-legenda">Prevalência (%) de cada espécie em cada município, agrupados por região. Na escala “por coluna”, a cor compara os municípios <b>dentro de cada espécie</b>; na “escala única”, a mesma cor vale o mesmo percentual em toda a tabela. Marca no cabeçalho: ${legendaCategorias()}.</div>`;
+  h += `<div class="pj-calor-bloco">` + legendaCalor(maxGlob, "de cada espécie") + `<div class="pj-tabela-wrap pj-calor-wrap"><table class="pj-calor"><thead><tr><th>Município <span class="n">n</span></th>${cab}</tr></thead><tbody>${corpo}</tbody></table></div></div>`;
   const nPoucos = c.linhas.filter((l) => l.n < N_POUCOS).length;
   if (nPoucos) h += `<div class="pj-legenda"><span class="pj-amostra-poucos">Linhas esmaecidas</span>: ${nPoucos} município(s) com menos de ${N_POUCOS} pacientes. Com poucos pacientes, um único caso muda a prevalência em vários pontos (com 10 pacientes, cada caso vale 10%): compare essas linhas com cautela.</div>`;
   if (c.foraCalor) h += `<div class="pj-legenda">${c.foraCalor} município(s) com menos de ${N_MIN_CALOR} pacientes ficaram fora.</div>`;
@@ -462,9 +500,8 @@ function blocoCalor(c) {
 
 function abaPadroes(m) {
   const r = analisarPadroes(m);
-  let h = `<div class="pj-secao">` + secaoTitulo("Padrões territoriais",
+  let h = `<div class="pj-secao">` + secaoTitulo("Padrões entre municípios",
     "Leitura exploratória dos municípios de moradia, sempre com fezes e lâmina separadas. Não muda nenhuma prevalência do relatório. Os pacientes vêm da amostra do levantamento (por exemplo, creches ou escolas), que não representa necessariamente a população do município: use estes gráficos para levantar hipóteses, não para classificar municípios.");
-  h += `<div class="pj-alerta info pj-cta-mapa">Quer ver estes municípios num mapa? <button type="button" class="pj-btn peq" data-acao="ir-mapa">${icones.mapa("#F4F1EA")} Gerar mapa</button></div>`;
   h += blocoFunil(r.fezes, "Fezes — municípios em relação à média do levantamento", "Potes", "fezes");
   h += `<div class="pj-espaco"></div>` + blocoFunil(r.lamina, "Lâmina — municípios em relação à média do levantamento", "Lâminas", "lâmina");
   h += `<div class="pj-espaco"></div>` + blocoCalor(r.calor);
@@ -514,19 +551,21 @@ function abaIdade(m, idade) {
   const esp = r.especies.filter((e) => e.valores.some((v) => v));
   if (esp.length && r.fezes.linhas.length > 1) {
     h += `<div class="pj-espaco"></div>` + subTitulo("Espécies por faixa etária (fezes)");
-    h += `<div class="pj-legenda">Prevalência (%) de cada espécie em cada faixa. A cor compara as faixas <b>dentro de cada espécie</b>: a célula mais escura é a faixa em que aquela espécie foi mais frequente.</div>`;
+    h += `<div class="pj-legenda">Prevalência (%) de cada espécie em cada faixa. Na escala “por linha”, a cor compara as faixas <b>dentro de cada espécie</b>; na “escala única”, a mesma cor vale o mesmo percentual em toda a tabela. Marca: ${legendaCategorias()}.</div>`;
+    const maxGlobI = Math.max(0.1, ...esp.flatMap((e) => e.valores.map((v) => v ?? 0)));
     const cab = r.fezes.linhas.map((l) => `<th class="num">${esc(l.faixa)} <span class="n">${l.n}</span></th>`).join("");
     const corpo = esp.map((e) => {
       const mx = Math.max(...e.valores.map((v) => v ?? 0));
-      return `<tr><th scope="row"><span class="pj-cat-ponto" style="background:${COR_CATEGORIA[e.categoria] || COR.SALVIA}"></span>${nomeCientificoHtml(e.especie)}</th>` +
+      return `<tr><th scope="row">${catPonto(e.categoria)}${nomeCientificoHtml(e.especie)}</th>` +
         e.valores.map((v) => {
           if (v === null) return `<td class="num zero">—</td>`;
           if (!v) return `<td class="num zero">·</td>`;
           const a = mx ? v / mx : 0;
-          return `<td class="num" style="--a:${(0.05 + 0.55 * a).toFixed(2)}"${a > 0.75 ? " data-escuro" : ""}>${v.toFixed(1)}</td>`;
+          return celulaCalor(v, a, v / maxGlobI);
         }).join("") + `</tr>`;
     }).join("");
-    h += `<div class="pj-tabela-wrap pj-calor-wrap"><table class="pj-calor"><thead><tr><th>Espécie</th>${cab}</tr></thead><tbody>${corpo}</tbody></table></div>`;
+    h += `<div class="pj-calor-bloco">` + legendaCalor(maxGlobI, "de cada espécie (linha)").replace("Por coluna", "Por linha") +
+      `<div class="pj-tabela-wrap pj-calor-wrap"><table class="pj-calor"><thead><tr><th>Espécie</th>${cab}</tr></thead><tbody>${corpo}</tbody></table></div></div>`;
   }
   return h + `</div>`;
 }
@@ -543,10 +582,10 @@ function abaExportar(m, idade, vig = null) {
     if (s.id === "bairro") {
       extra = `<span class="pj-pdf-extra">só bairros com pelo menos <input type="number" min="1" step="1" data-pdf-bairro value="${op.bairroMin}" aria-label="Mínimo de pacientes por bairro"> paciente(s)</span>`;
     }
-    if (s.id === "mapa") extra = `<span class="pj-pdf-extra" id="pdf-mapa-nota">gere o mapa na aba Visão geral para incluí-lo</span>`;
+    if (s.id === "mapa") extra = `<span class="pj-pdf-extra" id="pdf-mapa-nota">gere o mapa na aba Território para incluí-lo</span>`;
     return `<label class="pj-check"><input type="checkbox" data-pdf="${s.id}"${op.secoes[s.id] !== false ? " checked" : ""}><span>${esc(s.nome)}</span></label>${extra}`;
   };
-  return `<div class="pj-secao">${secaoTitulo("Baixe os relatórios completos")}<div class="pj-cols c2 pj-exportar">` +
+  return `<div class="pj-secao">${secaoTitulo("Baixe o relatório")}<div class="pj-cols c2 pj-exportar">` +
     `<div class="pj-metrica"><div class="pj-secao-sub">Excel</div><p class="pj-texto">Todas as tabelas em abas separadas, prontas para outras análises. Sai sempre completo.</p>` +
     `<button class="pj-btn" type="button" data-acao="baixar-excel">${icones.baixar("#F4F1EA", "#F4F1EA")} Baixar relatório em Excel</button></div>` +
     `<div class="pj-metrica"><div class="pj-secao-sub">PDF</div><p class="pj-texto">Relatório formatado, para imprimir ou enviar. Escolha o que entra: o resumo inicial e a nota metodológica saem sempre.</p>` +
@@ -557,11 +596,11 @@ function abaExportar(m, idade, vig = null) {
 }
 
 // ---------------------------------------------------------------- passo 04 inteiro
-export function renderRelatorio(m, idade = null, vig = null) {
+export function renderRelatorio(m, idade = null, vig = null, extra = {}) {
   const nomes = m.metodos_ativos_nomes;
   let h = `<section class="pj-passo" id="passo-4"><div class="pj-step"><div class="badge">4</div><h2>Relatório da análise</h2></div>` +
-    `<div class="pj-legenda">${m.total} pacientes ${m.criterios.length ? "incluídos" : "cadastrados"} · ${m.fecal.length} com amostra fecal entregue · ` +
-    `${m.apenas_lamina.length} só com lâmina · métodos: ${esc(nomes.join(", "))}.</div>`;
+    `<div class="pj-legenda pj-rel-sub">${m.total} pacientes ${m.criterios.length ? "incluídos" : ""}${extra.nColetas ? ` · ${extra.nColetas} coletas` : ""} · ` +
+    `${m.fecal.length} com fezes entregues · ${m.apenas_lamina.length} só com lâmina · <span title="${esc(nomes.join(", "))}">${nomes.length} método(s): ${esc(nomes.join(", "))}</span></div>`;
   if (m.criterios.length) {
     const exc = m.excluidos_criterios;
     h += `<div class="pj-note"><strong>Critérios de inclusão:</strong> ${esc(m.criterios.join("; "))}. Entraram na análise <strong>${m.total}</strong> ` +
@@ -571,17 +610,28 @@ export function renderRelatorio(m, idade = null, vig = null) {
         tabela([{ k: "id_paciente", t: "Paciente", literal: true }, { k: "nome_paciente", t: "Nome", literal: true }, { k: "motivo", t: "Motivo da exclusão", quebra: true }], exc));
     }
   }
-  const abas = [["geral", "Visão geral", icones.visao()], ["especies", "Espécies & parasitos", icones.parasito()],
-    ["metodos", "Métodos & amostragem", icones.microscopio()], ["base", "Base por paciente", icones.paciente()], ["exportar", "Exportar", icones.baixar()]];
-  if (vig && vig.fatores) abas.splice(3, 0, ["fatores", "Fatores associados", icones.criterios()]);
-  if (m.tem_territorio) abas.splice(3, 0, ["padroes", "Padrões territoriais", icones.mapa()]);
-  if (idade) abas.splice(3, 0, ["idade", "Faixa etária", icones.paciente()]);
-  h += `<div class="pj-abas" role="tablist" data-grupo="rel">` + abas.map(([id, t, ic], i) =>
-    `<button class="pj-aba" role="tab" aria-selected="${i === 0}" data-aba="rel-${id}">${ic}${esc(t)}</button>`).join("") + `</div>`;
-  const conteudo = { geral: abaGeral(m, vig), especies: abaEspecies(m, vig), metodos: abaMetodos(m, vig), base: abaBase(m), exportar: abaExportar(m, idade, vig) };
+  // Abas por assunto (uma pergunta por aba)
+  const temVig = vig && (vig.grupos.length || vig.cobertura.length || (vig.intensidade && vig.intensidade.especies.length));
+  const abas = [
+    ["geral", "Visão geral", icones.visao()],
+    ...(temVig ? [["vigilancia", "Vigilância", icones.criterios()]] : []),
+    ["especies", "Espécies", icones.parasito()],
+    ["metodos", "Métodos", icones.microscopio()],
+    ...(idade ? [["idade", "Faixa etária", icones.paciente()]] : []),
+    ...(m.tem_territorio ? [["territorio", "Território", icones.mapa()]] : []),
+    ...(vig && vig.fatores ? [["fatores", "Fatores", icones.criterios()]] : []),
+    ["dados", "Exportar e base", icones.baixar()],
+  ];
+  h += `<div class="pj-abas-barra" data-barra-rel><label class="pj-abas-select"><span>Seção do relatório</span>` +
+    `<select data-sel-aba="rel" aria-label="Seção do relatório">${abas.map(([id, t]) => `<option value="rel-${id}">${esc(t)}</option>`).join("")}</select></label>` +
+    `<div class="pj-abas-rolagem"><div class="pj-abas" role="tablist" data-grupo="rel">` + abas.map(([id, t, ic], i) =>
+    `<button class="pj-aba" role="tab" aria-selected="${i === 0}" data-aba="rel-${id}">${ic}${esc(t)}</button>`).join("") + `</div></div></div>`;
+  const conteudo = { geral: abaGeral(m, vig), especies: abaEspecies(m, vig), metodos: abaMetodos(m, vig), dados: abaDados(m, idade, vig) };
+  if (temVig) conteudo.vigilancia = abaVigilancia(vig);
   if (vig && vig.fatores) conteudo.fatores = abaFatores(vig);
-  if (m.tem_territorio) conteudo.padroes = abaPadroes(m);
+  if (m.tem_territorio) conteudo.territorio = abaTerritorio(m);
   if (idade) conteudo.idade = abaIdade(m, idade);
   h += abas.map(([id], i) => `<div data-painel="rel-${id}" data-grupo="rel"${i ? " hidden" : ""}>${conteudo[id]}</div>`).join("");
+  h += `<button type="button" class="pj-topo" data-acao="topo" aria-label="Voltar ao topo do relatório" hidden>↑ Topo</button>`;
   return h + `</section>`;
 }

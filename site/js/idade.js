@@ -10,7 +10,7 @@
 // As faixas são definidas pelos limites inferiores, em anos: [0, 2, 4, 6] vira
 // 0–1, 2–3, 4–5 e 6 anos ou mais. Nada aqui altera as prevalências gerais: é
 // uma leitura a mais, com os mesmos denominadores (pacientes com resultado
-// conclusivo em cada tipo de amostra) e IC95% de Wilson.
+// conclusivo em cada tipo de amostra) e IC 95% de Wilson.
 
 import { normText, semAcento } from "./util.js";
 import { wilsonCi, cochranArmitageTrend } from "./engine.js";

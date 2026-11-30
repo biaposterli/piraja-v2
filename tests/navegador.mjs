@@ -95,7 +95,7 @@ if (planilha) {
     }
   }
   if (roteiro.includes("exportar")) {
-    await page.click(`#relatorio .pj-aba[data-aba="rel-exportar"]`);
+    await page.click(`#relatorio .pj-aba[data-aba="rel-dados"]`);
     for (const acao of ["baixar-excel", "baixar-pdf"]) {
       await page.click(`[data-acao="${acao}"]`);
       await page.waitForFunction((a) => !document.querySelector(`[data-acao="${a}"]`).disabled, { timeout: 120000 }, acao);

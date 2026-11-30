@@ -10,7 +10,7 @@ import { carregarExcelJS } from "./tabela.js";
 
 // paleta "Mata, barro e papel"
 const MATA = "11483D", FOLHA = "328567", COBRE = "9C4A2F", PAPEL = "F4F1EA", SUPERFICIE = "FBF9F4";
-const TINTA = "1B2421", TINTA_SUAVE = "4E5B55", TINTA_CLARA = "7A857F", LINHA = "DCD6C8";
+const TINTA = "1B2421", TINTA_SUAVE = "4E5B55", TINTA_CLARA = "5E6963", LINHA = "DCD6C8";
 const FOLHA_TINTA = "E3EEE8", COBRE_TINTA = "F3E4DB";
 // fontes que existem em qualquer Excel/LibreOffice (a planilha não embute fontes)
 const SERIFA = "Georgia", SANS = "Calibri";

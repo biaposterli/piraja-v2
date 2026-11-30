@@ -91,7 +91,7 @@ function ir(id, { rolar = true, historico = true } = {}) {
   document.title = s.id === "inicio" ? "Pirajá · Painel de análise epidemiológica" : `${TITULOS[s.id]} · Pirajá`;
   if (historico && location.hash !== `#${s.id}`) history.pushState(null, "", `#${s.id}`);
   atualizarNav();
-  if (s.id === "relatorio") { montarSubnav(); desenharGraficos(); }
+  if (s.id === "relatorio") { montarSubnav(); desenharGraficos(); requestAnimationFrame(marcarRolagemAbas); }
   if (rolar) scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
 }
 
@@ -157,9 +157,10 @@ async function prepararOffline(el) {
 }
 
 async function copiarTexto(el) {
-  const alvo = el.parentElement.querySelector("[data-copiavel]");
+  const alvo = (el.closest("[data-painel]") || el.parentElement).querySelector("[data-copiavel]");
   if (!alvo) return;
-  const txt = alvo.innerText.trim();
+  // textContent (e não innerText): copia também os itens recolhidos no celular
+  const txt = [...alvo.querySelectorAll("li, p")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
   try {
     await navigator.clipboard.writeText(txt);
     toast("Texto copiado. Cole no seu documento e adapte.");
@@ -289,7 +290,14 @@ function iniciar() {
   ligarOrdenacao();
   ligarDicas();
   let tempoResize = 0;
-  addEventListener("resize", () => { clearTimeout(tempoResize); tempoResize = setTimeout(() => desenharGraficos(), 150); });
+  addEventListener("resize", () => { clearTimeout(tempoResize); tempoResize = setTimeout(() => { desenharGraficos(); marcarRolagemAbas(); }, 150); });
+  // abas do relatório: esmaecido nas bordas quando há mais abas escondidas
+  document.addEventListener("scroll", (e) => { if (e.target.classList?.contains("pj-abas")) marcarRolagemAbas(); }, { capture: true, passive: true });
+  // botão "Topo" depois de rolar bastante
+  addEventListener("scroll", () => {
+    const b = document.querySelector(".pj-topo");
+    if (b) b.hidden = scrollY < 900;
+  }, { passive: true });
   document.addEventListener("toggle", () => desenharGraficos(), true); // <details> aberto
   document.addEventListener("click", aoClicar);
   document.addEventListener("change", aoMudar);
@@ -377,6 +385,10 @@ function trocarAba(btn) {
   if (grupo === "cfg") S.abaCfg = alvo;
   if (grupo === "rel") {
     S.abaRel = alvo;
+    const sel = document.querySelector('[data-sel-aba="rel"]');
+    if (sel) sel.value = alvo;
+    btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    requestAnimationFrame(marcarRolagemAbas);
     for (const b of document.querySelectorAll("#subnav [data-sub]")) b.setAttribute("aria-current", String(b.dataset.sub === alvo));
   }
   desenharGraficos();
@@ -403,7 +415,26 @@ async function aoClicar(e) {
   if (el.tagName === "A") e.preventDefault();
   if (acao === "instalar") instalar();
   else if (acao === "copiar-texto") copiarTexto(el);
-  else if (acao === "baixar-grafico") {
+  else if (acao === "ler-tudo") {
+    const bloco = el.closest("[data-painel]")?.querySelector(".pj-leitura-texto");
+    const aberto = bloco?.classList.toggle("recolhido") === false;
+    el.setAttribute("aria-expanded", String(aberto));
+    el.textContent = aberto ? "Mostrar menos" : "Ler tudo";
+  } else if (acao === "escala-calor") {
+    const bloco = el.closest(".pj-calor-bloco");
+    if (!bloco) return;
+    const glob = el.dataset.escala === "glob";
+    for (const b of bloco.querySelectorAll('[data-acao="escala-calor"]')) b.setAttribute("aria-pressed", String(b === el));
+    for (const td of bloco.querySelectorAll("td[data-a]")) {
+      const a = Number(glob ? td.dataset.ag : td.dataset.a);
+      td.style.setProperty("--a", String(a));
+    }
+    bloco.querySelector("[data-ext-col]").hidden = glob;
+    bloco.querySelector("[data-ext-glob]").hidden = !glob;
+  } else if (acao === "topo") {
+    $("#relatorio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelector('#relatorio .pj-aba[aria-selected="true"]')?.focus({ preventScroll: true });
+  } else if (acao === "baixar-grafico") {
     await comBotao(el, async () => {
       const { baixarGrafico } = await import("./baixar-grafico.js");
       await baixarGrafico(el, baixar);
@@ -491,6 +522,11 @@ function opcoesPdfDoDom() {
 
 function aoMudar(e) {
   const t = e.target;
+  if (t.matches("[data-sel-aba]")) {
+    const b = document.querySelector(`#relatorio .pj-aba[data-aba="${CSS.escape(t.value)}"]`);
+    if (b) { trocarAba(b); $("#relatorio")?.scrollIntoView({ block: "start" }); }
+    return;
+  }
   if (t.matches("[data-pdf], [data-pdf-bairro]")) { salvarOpcoesPdf(opcoesPdfDoDom()); return; }
   if (t.dataset.campo === "idade_preset" || t.dataset.campo === "idade_cortes") {
     lerRascunhoDoDom();
@@ -817,8 +853,9 @@ function renderTudo() {
     return;
   }
   const nColetas = S.df.rows.filter((x) => normText(x.id_paciente) !== null).length;
-  let h = alerta("ok", `Planilha processada: ${m.total_antes_criterios || m.total} pacientes, ${nColetas} coletas. ` +
-    `Métodos detectados: ${esc(m.metodos_ativos_nomes.join(", "))}. Relatório gerado abaixo.`);
+  // o resumo da planilha (pacientes, coletas, métodos) fica no cabeçalho do relatório
+  let h = "";
+  S.nColetas = nColetas;
   const dups = coletasDuplicadas(S.df);
   if (dups.length) {
     const lista = dups.slice(0, 15).map((d) => `${literal(d.id_paciente)} (${literal(d.coleta)}, ${d.n_linhas} linhas)`).join(", ");
@@ -830,23 +867,36 @@ function renderTudo() {
     h += alerta("aviso", "<b>Rótulos de coleta não reconhecidos:</b> " + ruins.slice(0, 15).map((x) => `'${literal(x)}'`).join(", ") +
       ". Use P1, P2, P3... Essas linhas entram nas prevalências, mas ficam de fora da curva cumulativa.");
   }
-  msgs.innerHTML = textoBR(h) + avisoUsoOffline();
+  msgs.innerHTML = textoBR(h);
   S.vig = analisarVigilancia(m, S.df, idadeRel(), (S.cfg.met || []).map((x) => x.Coluna));
-  $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig));
+  $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig, { nColetas }));
+  // convite para usar sem internet: junto do mapa, que é o que precisa ser baixado
+  $("#painel-mapa")?.insertAdjacentHTML("afterend", avisoUsoOffline());
   const aba = document.querySelector(`#relatorio .pj-aba[data-aba="${S.abaRel}"]`);
   if (aba) trocarAba(aba);
   montarSubnav();
+  marcarRolagemAbas();
   atualizarNav();
   desenharGraficos();
 }
 
 // ===================================================================== mapa (opcional)
-/** Abre a Visão geral, liga o mapa (se ainda não estiver ligado) e rola até ele. */
+/** Esmaecido nas bordas da barra de abas quando há abas fora da vista. */
+function marcarRolagemAbas() {
+  for (const r of document.querySelectorAll(".pj-abas-rolagem")) {
+    const a = r.querySelector(".pj-abas");
+    if (!a) continue;
+    r.classList.toggle("mais-esq", a.scrollLeft > 4);
+    r.classList.toggle("mais-dir", a.scrollLeft + a.clientWidth < a.scrollWidth - 4);
+  }
+}
+
+/** Abre a aba Território, liga o mapa (se ainda não estiver ligado) e rola até ele. */
 function irParaMapa() {
   const cb = $("#mapa-on");
   if (!cb) { toast("O mapa precisa das colunas bairro, municipio e uf na planilha."); return; }
   ir("relatorio", { rolar: false });
-  const aba = document.querySelector('#relatorio .pj-aba[data-aba="rel-geral"]');
+  const aba = document.querySelector('#relatorio .pj-aba[data-aba="rel-territorio"]');
   if (aba) trocarAba(aba);
   if (!cb.checked) { cb.checked = true; alternarMapa(true); }
   $("#cartao-mapa")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -880,7 +930,7 @@ function atualizarNotaMapa() {
   const n = $("#nota-mapa-pdf");
   if (n) n.textContent = S.mapa ? `Mapa pronto para o PDF: “${S.mapa.titulo}”.` : "";
   const nm = $("#pdf-mapa-nota");
-  if (nm) nm.textContent = S.mapa ? `mapa gerado: “${S.mapa.titulo}”` : "gere o mapa na aba Visão geral para incluí-lo";
+  if (nm) nm.textContent = S.mapa ? `mapa gerado: “${S.mapa.titulo}”` : "gere o mapa na aba Território para incluí-lo";
 }
 
 export { S as estado, sortedStr };

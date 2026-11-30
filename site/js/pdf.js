@@ -12,7 +12,7 @@ import { agoraTexto, LOGO_PNG, LOGOS_PARCEIROS } from "./planilhas.js";
 import { CATEGORIAS_AMOSTRAGEM } from "./engine.js";
 
 const MM = 72 / 25.4;
-const INK = "#1B2421", INK_SOFT = "#4E5B55", INK_FAINT = "#7A857F", TEAL = "#328567", TEAL_DARK = "#11483D";
+const INK = "#1B2421", INK_SOFT = "#4E5B55", INK_FAINT = "#5E6963", TEAL = "#328567", TEAL_DARK = "#11483D";
 const BRICK_TINT = "#F3E4DB", SAGE = "#A9C3B8", LINE = "#DCD6C8";
 
 const FONTES = {
@@ -192,7 +192,7 @@ function secaoIntensidade(c, it) {
   if (it.geoModInt) {
     const g = it.geoModInt;
     c.push(esp(1.5), nota([{ text: `Geo-helmintos em intensidade moderada ou intensa: ${pctBR(g.prev)}`, bold: true },
-      ` (${g.k} de ${g.n}; IC 95% ${icBR(g.ic95_inf, g.ic95_sup)}). Meta da OMS para 2030: menos de 2%.`]));
+      ` (${g.k} de ${g.n}; IC 95%: ${icBR(g.ic95_inf, g.ic95_sup)}). Meta da OMS para 2030: menos de 2%.`]));
   }
 }
 
@@ -249,7 +249,7 @@ function statTable(m) {
     stack: [
       { text: rot, bold: true, fontSize: 7.5, color: INK_FAINT },
       { text: prevTxt(prev, n), font: "Fraunces", bold: true, fontSize: 20, color: TEAL_DARK, margin: [0, 8, 0, 6] },
-      ...(n ? [{ text: `IC95% ${icTexto(inf, sup)}`, fontSize: 8, color: TEAL, margin: [0, 0, 0, 6] }] : [{ text: " ", fontSize: 8, margin: [0, 0, 0, 6] }]),
+      ...(n ? [{ text: `IC 95%: ${icTexto(inf, sup)}`, fontSize: 8, color: TEAL, margin: [0, 0, 0, 6] }] : [{ text: " ", fontSize: 8, margin: [0, 0, 0, 6] }]),
       { text: base, fontSize: 8, color: INK_FAINT },
     ],
   });
@@ -295,8 +295,8 @@ function secaoDominio(cont, titulo, espDf, nBase, nPos, prev, ic, nPat, prevPat,
   cont.push(h2(titulo));
   if (!temMetodo) { cont.push(P("Nenhum método deste tipo de amostra foi incluído na análise.")); return; }
   if (!nBase) { cont.push(P("Nenhum resultado conclusivo neste tipo de amostra.")); return; }
-  cont.push(P([{ text: "Todos os parasitos:", bold: true }, ` ${prev.toFixed(1)}% (${nPos} de ${nBase}; IC95% ${icTexto(...ic)}) · `,
-    { text: "Somente patogênicos:", bold: true }, ` ${prevPat.toFixed(1)}% (${nPat} de ${nBase}; IC95% ${icTexto(...icPat)}). `,
+  cont.push(P([{ text: "Todos os parasitos:", bold: true }, ` ${prev.toFixed(1)}% (${nPos} de ${nBase}; IC 95%: ${icTexto(...ic)}) · `,
+    { text: "Somente patogênicos:", bold: true }, ` ${prevPat.toFixed(1)}% (${nPat} de ${nBase}; IC 95%: ${icTexto(...icPat)}). `,
     "Base: pacientes com resultado conclusivo neste tipo de amostra."]));
   cont.push(esp(2));
   const tudo = chartEspecies(espDf, "Todos os parasitos", 84);

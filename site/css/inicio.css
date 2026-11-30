@@ -125,3 +125,6 @@
   .pi-grade { grid-template-columns: minmax(0, 1fr); }
   .pi-ir { align-self: stretch; justify-content: center; }
 }
+
+/* selo "Disponível" junto do pictograma no cartão em destaque */
+.pi-ativa .pi-area-topo { justify-content: flex-start; align-items: center; gap: 14px; }
