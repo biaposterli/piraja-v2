@@ -159,7 +159,7 @@ function analisarGrupos(m) {
   if (temLamina && lc.length) {
     out.push({ id: "enterobius", titulo: "Enterobiose", subtitulo: "Enterobius vermicularis (lâmina)",
       ...grupoResumo(lc, ehEnterobius, "especies_lamina"), ref: null,
-      leitura: "Transmitida de pessoa para pessoa (mãos, unhas, roupas de cama). Comum onde crianças convivem de perto, como creches." });
+      leitura: "Transmitida de pessoa para pessoa (mãos, unhas, roupas de cama). Comum onde pessoas convivem de perto, como creches, escolas e famílias numerosas." });
   }
   return out;
 }

@@ -290,7 +290,7 @@ function abaMetodos(m, vig = null) {
   } else h += info("Nenhum método detectado nesta planilha.");
   h += expansivel("Tabela por método com IC95% (Wilson)", tabela([
     { k: "metodo", t: "Método" }, { k: "amostra_biologica", t: "Amostra" }, { k: "n_pacientes_testaveis", t: "Testáveis", tipo: "int" },
-    { k: "n_pacientes_positivas", t: "Positivas", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivas", tipo: "int" },
+    { k: "n_pacientes_positivas", t: "Positivos", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivos", tipo: "int" },
     { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "ic", t: "IC 95%" }], comIC(m.metodos_resumo)));
   const especificos = m.metodos_ativos.filter((x) => ["metodo_willis", "metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0])).map((x) => x[1]);
   if (especificos.length) {
@@ -301,7 +301,7 @@ function abaMetodos(m, vig = null) {
 
   // McNemar
   h += `<div class="pj-secao">` + subTitulo("HPJ x Willis — teste de McNemar (todos os parasitos)",
-    "Compara os dois métodos aplicados à MESMA amostra de fezes da mesma criança (dados pareados) — testa se um método detecta mais positivos que o outro, usando só os pacientes em que os dois métodos discordaram entre si. Só calculado quando a planilha traz os dois métodos.");
+    "Compara os dois métodos aplicados à MESMA amostra de fezes do mesmo paciente (dados pareados) — testa se um método detecta mais positivos que o outro, usando só os pacientes em que os dois métodos discordaram entre si. Só calculado quando a planilha traz os dois métodos.");
   const mc = m.mcnemar_hpj_willis;
   if (mc.n_pareado === 0 || !mc.tabela) {
     h += info("Sem pacientes com resultado conclusivo em HPJ e Willis simultaneamente (ou um dos dois métodos não está presente nesta planilha) — teste não calculado.");
@@ -340,7 +340,7 @@ function abaMetodos(m, vig = null) {
   const cum = m.fecal_cumulativa;
   if (cum.length) {
     const kMax = Math.max(...cum.map((r) => r.k));
-    h += `<div class="pj-legenda">Mesmo grupo de ${cum[0].n_pacientes} paciente(s) que entregou o número máximo de potes observado no estudo (${kMax}), medindo quantas ficariam positivas se o laboratório parasse na 1ª, 2ª ... até a última coleta. Como é a mesma paciente sendo acompanhado (medida repetida), este gráfico não sofre o viés de comparar subgrupos diferentes de crianças.</div>`;
+    h += `<div class="pj-legenda">Mesmo grupo de ${cum[0].n_pacientes} paciente(s) que entregou o número máximo de potes observado no estudo (${kMax}), medindo quantos ficariam positivos se o laboratório parasse na 1ª, 2ª ... até a última coleta. Como são os mesmos pacientes acompanhados (medida repetida), este gráfico não sofre o viés de comparar subgrupos diferentes de pacientes.</div>`;
     h += grafico((w) => linha(cum.map((r) => ({ x: r.k, y: r.prevalencia_cumulativa, texto: `${r.prevalencia_cumulativa.toFixed(1)}%`,
       dica: `Até a ${r.k}ª coleta\nPrevalência cumulativa: ${r.prevalencia_cumulativa.toFixed(1)}%\nn = ${r.n_pacientes}` })),
     { largura: Math.min(w, 600), altura: 260, tituloX: "Nº de potes considerados (cumulativo)", tituloY: "Prevalência cumulativa (%)",
@@ -351,7 +351,7 @@ function abaMetodos(m, vig = null) {
 
 function abaBase(m) {
   const linhas = [...m.por_paciente].sort((a, b) => (a.id_paciente < b.id_paciente ? -1 : a.id_paciente > b.id_paciente ? 1 : 0));
-  return `<div class="pj-secao">${secaoTitulo("Base completa por criança")}` + tabela([
+  return `<div class="pj-secao">${secaoTitulo("Base completa por paciente")}` + tabela([
     { k: "id_paciente", t: "Paciente" }, { k: "nome_paciente", t: "Nome" }, { k: "categoria_amostragem", t: "Amostragem" },
     { k: "n_coletas_pote_entregue", t: "Potes", tipo: "int" }, { k: "n_coletas_lamina_entregue", t: "Lâminas", tipo: "int" },
     { k: "fecal_status", t: "Fezes", tipo: "status" }, { k: "lamina_status", t: "Lâmina", tipo: "status" },

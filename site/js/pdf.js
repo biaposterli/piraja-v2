@@ -123,7 +123,7 @@ const prevTxt = (prev, n) => (n ? `${prev.toFixed(1)}%` : "—");
 function baseTxt(pos, n, temMetodo, dominio) {
   if (!temMetodo) return `Não avaliado: nenhum método de ${dominio} nesta planilha`;
   if (!n) return "Não avaliado: nenhum resultado conclusivo";
-  return `${pos} de ${n} pacientes (conclusivas)`;
+  return `${pos} de ${n} pacientes (conclusivos)`;
 }
 /** str(float) do Python para os números de 1 casa ("22.4", "0.0"). */
 const pyF = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
@@ -399,7 +399,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
   c.push(statTable(m), esp(3));
   if (m.fecal_inconclusivo.length + m.lamina_inconclusivo.length > 0) {
     const nl = m.lamina_inconclusivo.length;
-    c.push(nota([{ text: "Amostras inconclusivas:", bold: true }, ` ${m.fecal_inconclusivo.length} criança(s) com pote de fezes entregue tiveram ` +
+    c.push(nota([{ text: "Amostras inconclusivas:", bold: true }, ` ${m.fecal_inconclusivo.length} paciente(s) com pote de fezes entregue tiveram ` +
       'todos os métodos fecais marcados como "Amostra insuficiente" (ou sem resultado registrado)' +
       (nl ? `; ${nl} paciente(s) com lâmina entregue na mesma situação` : "") +
       ". Esses pacientes foram excluídos dos denominadores de prevalência — não contam como negativas."]));
@@ -432,7 +432,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
   // profundidade de amostragem
   if (inc("amostragem")) {
     c.push(h2("Pacientes por profundidade de amostragem"));
-    c.push(tabelaPdf(["Categoria", "Nº crianças", "%"], CATEGORIAS_AMOSTRAGEM.map((k) => {
+    c.push(tabelaPdf(["Categoria", "Nº pacientes", "%"], CATEGORIAS_AMOSTRAGEM.map((k) => {
       return [k, m.cat_counts[k], pyF(npRound1(100 * m.cat_counts[k] / m.total))];
     }), [80, 35, 25]));
   }
@@ -472,7 +472,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
     c.push(P("Espécies fecais e achados de lâmina, reunidos num só gráfico. As bases de cálculo diferem por domínio (ver coluna \"Base N\" na tabela abaixo). " +
       "Quando a mesma espécie foi encontrada em métodos de domínios diferentes (ex.: Enterobius vermicularis, tipicamente por um método de lâmina, mas " +
       "ocasionalmente também visível num método fecal), ela aparece numa única linha \"Fecal + Lâmina\", com denominador e numerador calculados por " +
-      "criança — quem foi detectado em mais de um método conta uma vez só, não duas.", "small"));
+      "paciente — quem foi detectado em mais de um método conta uma vez só, não duas.", "small"));
     c.push(esp(1.5));
     if (m.todos_parasitos_resumo.length) {
       c.push(svgNo(graficoTodos(m.todos_parasitos_resumo, { ...OPCOES_PDF, largura: 160 * MM * 1.3, comMetodos: true, passo: 26, alturaBarra: 17 }), 160), esp(2));
@@ -543,7 +543,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
       c.push(svgNo(colunas([{ cor: COR.FOLHA, barras: m.metodos_resumo.map((r) => ({ rotulo: r.metodo, valor: r.prevalencia, texto: `${pyF(r.prevalencia)}%` })) }],
         { ...OPCOES_PDF, largura: 600, altura: 300, ymax: 105, tituloY: "Prevalência (%)", rotacionar: true }), 160), esp(2));
     }
-    c.push(tabelaPdf(["Método", "Amostra", "Testáveis", "Positivas", "Inconclusivas", "Prevalência %", "IC 95%"],
+    c.push(tabelaPdf(["Método", "Amostra", "Testáveis", "Positivos", "Inconclusivos", "Prevalência %", "IC 95%"],
       m.metodos_resumo.map((r) => [r.metodo, r.amostra_biologica, r.n_pacientes_testaveis, r.n_pacientes_positivas, r.n_pacientes_inconclusivas,
         pyF(r.prevalencia), icTexto(r.ic95_inf, r.ic95_sup)]), [24, 20, 16, 16, 18, 20, 22]));
 
@@ -553,7 +553,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
       c.push(P("Sem pacientes com resultado conclusivo em HPJ e Willis simultaneamente (ou um dos dois métodos não está presente nesta planilha) — teste não calculado."));
     } else {
       const tb = mc.tabela;
-      c.push(P("Compara os dois métodos aplicados à mesma amostra de fezes da mesma criança (dados pareados), usando só os pacientes em que os dois métodos discordaram entre si.", "small"));
+      c.push(P("Compara os dois métodos aplicados à mesma amostra de fezes do mesmo paciente (dados pareados), usando só os pacientes em que os dois métodos discordaram entre si.", "small"));
       c.push(esp(1.5), tabelaPdf(["", "Willis +", "Willis −"], [["HPJ +", tb.pp, tb.pn], ["HPJ −", tb.np, tb.nn]], [30, 30, 30]), esp(2));
       const rot = { exato: "teste exato (< 25 discordâncias)", chi2_corrigido: "qui-quadrado com correção de continuidade",
         sem_discordancia: "sem discordâncias — nada a testar" }[mc.metodo] || mc.metodo;
@@ -568,7 +568,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
   // nº de potes
   if (inc("potes")) {
     c.push(h2("Efeito do número de potes de fezes entregues"));
-    c.push(P("Baseado apenas em positividade fecal. Compara subgrupos diferentes de crianças — pode ter viés de seleção; ver curva cumulativa abaixo para uma leitura sem esse viés.", "small"));
+    c.push(P("Baseado apenas em positividade fecal. Compara subgrupos diferentes de pacientes — pode ter viés de seleção; ver curva cumulativa abaixo para uma leitura sem esse viés.", "small"));
     c.push(esp(1.5));
     if (m.efeito_n_coletas.length) {
       c.push(svgNo(colunas([{ cor: COR.MATA, barras: m.efeito_n_coletas.map((r) => ({ rotulo: `${r.n_potes_entregues} pote(s)\nn=${r.n_pacientes}`,
@@ -583,7 +583,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
     if (m.fecal_cumulativa.length) {
       c.push(h2("Ganho marginal por amostra — curva cumulativa"));
       c.push(P(`Mesmo grupo de ${m.fecal_cumulativa[0].n_pacientes} paciente(s) que entregou o número máximo de potes observado no estudo, medida repetida ` +
-        "(1ª, 1ª+2ª ... coletas). Sem viés de comparar subgrupos diferentes de crianças.", "small"));
+        "(1ª, 1ª+2ª ... coletas). Sem viés de comparar subgrupos diferentes de pacientes.", "small"));
       c.push(esp(1.5));
       c.push(svgNo(linha(m.fecal_cumulativa.map((r) => ({ x: r.k, y: r.prevalencia_cumulativa, texto: `${pyF(r.prevalencia_cumulativa)}%` })),
         { ...OPCOES_PDF, largura: 600, altura: 290, ymax: 105, cor: COR.MATA, corPonto: COR.MATA, tituloX: "Nº de potes considerados (cumulativo)",
@@ -603,9 +603,9 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
   }
 
   c.push(esp(6), regua(0.8, LINE), esp(3));
-  c.push(P("Nota metodológica: a prevalência é calculada por paciente, não por exame — uma criança conta como positiva se qualquer uma de suas coletas " +
+  c.push(P("Nota metodológica: a prevalência é calculada por paciente, não por exame — um paciente conta como positivo se qualquer uma de suas coletas " +
     "(P1, P2, ... Pn) revelou o parasita. O pote de fezes alimenta os métodos de domínio fecal; a lâmina alimenta exclusivamente os métodos de domínio " +
-    "lâmina/swab. Pacientes cujos únicos resultados foram \"Amostra insuficiente\" são reportadas à parte como inconclusivas e não entram nos " +
+    "lâmina/swab. Pacientes cujos únicos resultados foram \"Amostra insuficiente\" são reportados à parte como inconclusivos e não entram nos " +
     "denominadores de prevalência. Uma coluna de método marcada como \"Não realizado\" numa coleta específica é excluída inteiramente do denominador " +
     "daquele método nessa coleta — não conta como positiva, negativa nem inconclusiva. Esta planilha trouxe os seguintes métodos: " +
     `${nomes.length ? nomes.join(", ") : "—"}.`, "small"));
