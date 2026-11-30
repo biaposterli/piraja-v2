@@ -1,6 +1,6 @@
 // Tabelas HTML do relatório (cabeçalho fixo, rolagem e ordenação por coluna).
 
-import { esc, cmpStr } from "./util.js";
+import { esc, cmpStr, textoBR } from "./util.js";
 
 const registro = new Map();
 let seq = 0;
@@ -78,7 +78,7 @@ export function ligarOrdenacao(raiz = document) {
       return c || A[1] - B[1];
     }).map(([r]) => r);
     tab.querySelector("thead").outerHTML = cabecalho(info.colunas, true, info.ordem);
-    tab.querySelector("tbody").innerHTML = corpo(info.colunas, linhas);
+    tab.querySelector("tbody").innerHTML = textoBR(corpo(info.colunas, linhas));
   });
 }
 

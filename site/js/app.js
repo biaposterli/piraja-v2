@@ -1,7 +1,7 @@
 // Pirajá · Entero — versão web (roda inteiramente no navegador).
 // Controla os passos 01–04: modelo, envio da planilha, configuração e relatório.
 
-import { esc, sortedStr, normText } from "./util.js";
+import { esc, sortedStr, normText, textoBR } from "./util.js";
 import { TODAS, criteriosAtivos, coletasDuplicadas, coletasNaoReconhecidas, REQUIRED_COLUMNS, CATEGORIAS_VALIDAS, categoriaDe } from "./engine.js";
 import { sugerirEspecie, ehEspeciePadrao } from "./sugestoes.js";
 import { SECOES_PDF, RESUMIDO, salvarOpcoesPdf } from "./opcoes-pdf.js";
@@ -10,6 +10,7 @@ import { AMOSTRAS_VALIDAS, atualizarContagens, construirConfig } from "./config.
 import { lerPlanilha } from "./tabela.js";
 import { prepararPlanilha, estadoInicialConfig, analisar } from "./pipeline.js";
 import { renderRelatorio, desenharGraficos } from "./relatorio.js";
+import { analisarVigilancia } from "./vigilancia.js";
 import { ligarOrdenacao } from "./tabelas.js";
 import * as I from "./ilustracoes.js";
 
@@ -26,6 +27,7 @@ const S = {
   rascunho: null, // edições ainda não aplicadas
   pendente: false,
   resultado: null,
+  vig: null, // leitura de vigilância (vigilancia.js) do relatório atual
   mapa: null, // { titulo, png (Uint8Array), largura, altura } quando o mapa foi gerado
   abaCfg: "cfg-par",
   abaRel: "rel-geral",
@@ -125,20 +127,46 @@ async function abrirTeste() {
   }
 }
 
-function mostrarAvisoOffline(forcar = false) {
-  const d = $("#aviso-offline");
-  if (!d || typeof d.showModal !== "function") return;
-  if (!forcar && (lerPref("piraja.avisoOffline") === "nunca" || lerPref("piraja.offlinePronto") === "1")) return;
-  if (!d.open) d.showModal();
-}
-
 function ligarAvisoOffline() {
   const d = $("#aviso-offline");
   if (!d) return;
   d.addEventListener("close", () => { if ($("#aviso-offline-nunca")?.checked) gravarPref("piraja.avisoOffline", "nunca"); });
   // fecha ao clicar fora da caixa
   d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
-  setTimeout(() => mostrarAvisoOffline(), 600);
+  // Não abre sozinho: quem chega com a própria planilha não deve ser interrompido.
+  // O convite aparece como faixa discreta depois do primeiro relatório (avisoUsoOffline).
+}
+
+/** Faixa discreta, depois do relatório, convidando a preparar o uso sem internet. */
+function avisoUsoOffline() {
+  if (lerPref("piraja.avisoOffline") === "nunca" || lerPref("piraja.offlinePronto") === "1") return "";
+  if (!("caches" in window)) return "";
+  return `<div class="pj-alerta info pj-aviso-offline"><b>Quer usar o Pirajá sem internet?</b> Guarde os mapas neste aparelho uma vez (≈ 72 MB) e todas as análises funcionam offline. ` +
+    `<span class="pj-aviso-acoes"><button class="pj-btn peq" type="button" data-acao="preparar-offline">Guardar agora</button>` +
+    `<button class="pj-btn sec peq" type="button" data-acao="dispensar-offline">Agora não</button>` +
+    `<button class="pj-btn sec peq" type="button" data-acao="dispensar-offline" data-nunca="1">Não mostrar de novo</button></span>` +
+    `<span class="pj-legenda" data-status-mapas hidden></span></div>`;
+}
+
+async function prepararOffline(el) {
+  el.disabled = true;
+  const r = await guardarMalhas();
+  el.disabled = false;
+  if (r && r.ok) el.closest(".pj-alerta")?.remove();
+}
+
+async function copiarTexto(el) {
+  const alvo = el.parentElement.querySelector("[data-copiavel]");
+  if (!alvo) return;
+  const txt = alvo.innerText.trim();
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast("Texto copiado. Cole no seu documento e adapte.");
+  } catch {
+    const r = document.createRange(); r.selectNodeContents(alvo);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    toast("Texto selecionado: use Ctrl+C (ou Copiar) para copiar.");
+  }
 }
 
 // Todas as malhas dos mapas (municípios, municípios em detalhe, bairros, contornos)
@@ -373,6 +401,12 @@ async function aoClicar(e) {
   const acao = el.dataset.acao;
   if (el.tagName === "A") e.preventDefault();
   if (acao === "instalar") instalar();
+  else if (acao === "copiar-texto") copiarTexto(el);
+  else if (acao === "preparar-offline") prepararOffline(el);
+  else if (acao === "dispensar-offline") {
+    if (el.dataset.nunca) gravarPref("piraja.avisoOffline", "nunca");
+    el.closest(".pj-alerta")?.remove();
+  }
   else if (acao === "recolher-barra") recolherBarra(!document.body.classList.contains("barra-recolhida"));
   else if (acao === "abrir-teste") abrirTeste();
   else if (acao === "baixar-mapas") baixarMapas(el);
@@ -421,14 +455,14 @@ async function aoClicar(e) {
   } else if (acao === "baixar-excel") {
     await comBotao(el, async () => {
       const { relatorioExcel } = await import("./planilhas.js");
-      baixar(await relatorioExcel(S.resultado.metrics, S.cfg, idadeRel()), "Relatorio_Analise_Epidemiologica.xlsx", XLSX_MIME);
+      baixar(await relatorioExcel(S.resultado.metrics, S.cfg, idadeRel(), S.vig), "Relatorio_Analise_Epidemiologica.xlsx", XLSX_MIME);
     });
   } else if (acao === "baixar-pdf") {
     await comBotao(el, async () => {
       const { gerarPdf } = await import("./pdf.js");
       const opcoes = opcoesPdfDoDom();
       if (!Object.values(opcoes.secoes).some(Boolean)) toast("Nenhuma seção marcada: o PDF terá só o resumo e a nota metodológica.");
-      baixar(await gerarPdf(S.resultado.metrics, { mapa: S.mapa, idade: idadeRel(), opcoes }), "Relatorio_Analise_Epidemiologica.pdf", "application/pdf");
+      baixar(await gerarPdf(S.resultado.metrics, { mapa: S.mapa, idade: idadeRel(), opcoes, vig: S.vig }), "Relatorio_Analise_Epidemiologica.pdf", "application/pdf");
     });
   }
 }
@@ -788,8 +822,9 @@ function renderTudo() {
     h += alerta("aviso", "<b>Rótulos de coleta não reconhecidos:</b> " + ruins.slice(0, 15).map((x) => `'${esc(x)}'`).join(", ") +
       ". Use P1, P2, P3... Essas linhas entram nas prevalências, mas ficam de fora da curva cumulativa.");
   }
-  msgs.innerHTML = h;
-  $("#relatorio").innerHTML = renderRelatorio(m, idadeRel());
+  msgs.innerHTML = textoBR(h) + avisoUsoOffline();
+  S.vig = analisarVigilancia(m, S.df, idadeRel());
+  $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig));
   const aba = document.querySelector(`#relatorio .pj-aba[data-aba="${S.abaRel}"]`);
   if (aba) trocarAba(aba);
   montarSubnav();

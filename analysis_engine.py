@@ -442,6 +442,8 @@ def _parse_result_cell_raw(raw):
     # Remove marcação de intensidade antes de separar espécies por '+':
     # "(+)", "(++)", "(+++)" e sequências de 2+ sinais ("++", "+++").
     cleaned = re.sub(r"\(\s*\++\s*\)", " ", low)
+    # Contagem de ovos por grama entre parênteses (Kato-Katz), ex.: "(1.200 OPG)"
+    cleaned = re.sub(r"\(\s*\d[\d.\s]*\s*(?:opg|o\.p\.g\.?|ovos\s*/\s*g|ovos por grama)?\s*\)", " ", cleaned)
     cleaned = re.sub(r"\+{2,}", " ", cleaned)
     cleaned = " ".join(cleaned.split())
     if cleaned in NOT_PERFORMED_TOKENS:
