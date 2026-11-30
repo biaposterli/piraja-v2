@@ -318,9 +318,9 @@ function abaMetodos(m, vig = null) {
     { k: "metodo", t: "Método" }, { k: "amostra_biologica", t: "Amostra" }, { k: "n_pacientes_testaveis", t: "Testáveis", tipo: "int" },
     { k: "n_pacientes_positivas", t: "Positivos", tipo: "int" }, { k: "n_pacientes_inconclusivas", t: "Inconclusivos", tipo: "int" },
     { k: "prevalencia", t: "Prevalência %", tipo: "pct" }, { k: "ic", t: "IC 95%" }], comIC(m.metodos_resumo)));
-  const especificos = m.metodos_ativos.filter((x) => ["metodo_willis", "metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0])).map((x) => x[1]);
+  const especificos = m.metodos_ativos.filter((x) => ["metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0])).map((x) => x[1]);
   if (especificos.length) {
-    h += `<div class="pj-alerta info">${esc(especificos.join(", "))} ${especificos.length > 1 ? "procuram" : "procura"} só uma parte dos parasitos (ovos de helmintos ou larvas de <i>Strongyloides</i>), por isso ${especificos.length > 1 ? "têm" : "tem"} prevalência geral menor. ` +
+    h += `<div class="pj-alerta info">${esc(especificos.length > 1 ? `${especificos.slice(0, -1).join(", ")} e ${especificos[especificos.length - 1]}` : especificos[0])} ${especificos.length > 1 ? "procuram" : "procura"} só uma parte dos parasitos (ovos de helmintos ou larvas de <i>Strongyloides</i>), por isso ${especificos.length > 1 ? "têm" : "tem"} prevalência geral menor. ` +
       "Isso não quer dizer que funcionem pior: compare os métodos pelo que cada um procura, na tabela de sensibilidade logo abaixo.</div>";
   }
   h += `</div>` + blocoMetodosAlvo(vig, m);

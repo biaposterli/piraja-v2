@@ -124,7 +124,7 @@ export function blocoMetodosAlvo(v, m) {
   if (!mt) return "";
   const grupos = mt.grupos;
   let h = `<div class="pj-secao">` + secaoTitulo("O que cada método procura — sensibilidade relativa",
-    "Nem todo método foi feito para achar tudo: Willis e Kato-Katz procuram ovos de helmintos, Baermann-Picanço procura larvas de Strongyloides, Faust é o método dos cistos de protozoários. Por isso a prevalência geral de cada método (gráfico acima) não mede a qualidade dele. Aqui cada método é comparado só no que se propõe a detectar, contra um padrão de referência composto: o paciente é considerado positivo para o grupo se QUALQUER método fecal o encontrou. Como esse padrão também é imperfeito, a sensibilidade é relativa, não absoluta.");
+    "Nem todo método foi feito para achar tudo: Kato-Katz procura ovos de helmintos e Baermann-Picanço, larvas de Strongyloides; Willis e Faust são métodos de flutuação para cistos de protozoários e ovos leves de helmintos, e não procuram larvas. Por isso a prevalência geral de cada método (gráfico acima) não mede a qualidade dele. Aqui cada método é comparado só no que se propõe a detectar, contra um padrão de referência composto: o paciente é considerado positivo para o grupo se QUALQUER método fecal o encontrou. Como esse padrão também é imperfeito, a sensibilidade é relativa, não absoluta.");
   const cab = grupos.map((g) => `<th class="num">${esc(ROTULO_ALVO[g])}</th>`).join("");
   const corpo = mt.linhas.map((l) => `<tr><th scope="row">${esc(l.metodo)}${l.descricao ? `<span class="desc">${esc(l.descricao)}</span>` : ""}</th>` +
     grupos.map((g) => {

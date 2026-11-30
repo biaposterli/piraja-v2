@@ -179,7 +179,7 @@ function analisarCobertura(m) {
     avisos.push({ alvo: "intensidade", texto: "Não há Kato-Katz na planilha, por isso a intensidade das infecções por helmintos (ovos por grama) não pode ser avaliada." });
   }
   const fecais = m.metodos_ativos.filter((x) => x[3] === "fecal");
-  if (fecais.length && fecais.every((x) => ["metodo_willis", "metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0]))) {
+  if (fecais.length && fecais.every((x) => ["metodo_kato_katz", "metodo_baermann_picanco"].includes(x[0]))) {
     avisos.push({ alvo: "protozoários", texto: "Os métodos fecais desta planilha não foram feitos para cistos de protozoários. Giardia e amebas ficam subestimadas." });
   }
   return avisos;
@@ -188,7 +188,7 @@ function analisarCobertura(m) {
 // ---------------------------------------------------------------- métodos por alvo
 // O que cada método se propõe a detectar (métodos desconhecidos: amplo espectro)
 const ALVOS_METODO = {
-  metodo_willis: ["helminto"],
+  metodo_willis: ["protozoario", "helminto"],
   metodo_kato_katz: ["helminto"],
   metodo_baermann_picanco: ["strongyloides"],
   metodo_faust: ["protozoario", "helminto"],
@@ -198,7 +198,7 @@ export const ROTULO_ALVO = { protozoario: "Protozoários", helminto: "Helmintos"
 // "helminto" = ovos de helmintos (Strongyloides, que sai como larva, fica à parte)
 const TESTE_ALVO = { protozoario: ehProtozoario, helminto: (e) => ehHelminto(e) && !ehStrongy(e), strongyloides: ehStrongy, todos: () => true };
 export const DESCRICAO_ALVO = {
-  metodo_willis: "flutuação: ovos leves de helmintos",
+  metodo_willis: "flutuação: cistos de protozoários e ovos leves de helmintos",
   metodo_kato_katz: "quantitativo: ovos de helmintos",
   metodo_baermann_picanco: "termo-hidrotropismo: larvas de Strongyloides",
   metodo_hpj: "sedimentação: amplo espectro",

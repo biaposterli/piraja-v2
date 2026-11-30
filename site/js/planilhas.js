@@ -393,7 +393,7 @@ export async function gerarModelo() {
   const legMetodo = {
     metodo_graham: "Resultado do Graham — Enterobius vermicularis, Taenia sp.",
     metodo_hpj: "Resultado do HPJ (Hoffman, Pons e Janer / Lutz) — sedimentação espontânea.",
-    metodo_willis: "Resultado do Willis — flutuação espontânea, ovos leves (ancilostomídeos).",
+    metodo_willis: "Resultado do Willis — flutuação espontânea: cistos de protozoários e ovos leves de helmintos (ex.: ancilostomídeos).",
     metodo_baermann_picanco: "Resultado do Baermann-Picanço — larvas de Strongyloides.",
     metodo_faust: "Resultado do Faust — centrífugo-flutuação, cistos/oocistos de protozoários.",
     metodo_kato_katz: "Resultado do Kato-Katz — quantificação de ovos de helmintos. Opcional: ovos por grama entre parênteses, ex.: 'Ascaris lumbricoides (1200)'.",
