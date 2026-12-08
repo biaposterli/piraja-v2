@@ -600,6 +600,12 @@ def _borda_caixa(p, caixa, gap=1.5):
     return cx + dx * t, cy + dy * t
 
 
+# folga mínima entre dois rótulos (px): rótulos colados parecem um bloco só
+FOLGA_ROTULOS = 6
+# linha de chamada no máximo deste tamanho (fração do mapa); acima disso a área vira número
+CHAMADA_MAX = 0.11
+
+
 def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
     """Coloca as etiquetas sem sobreposição, em três níveis:
     1) dentro da área (ou ao lado do círculo), deslocando um pouco se preciso;
@@ -630,12 +636,29 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
         t = ax.text(0, 0, txt, fontsize=fonte, linespacing=1.1, ha="center", va="center")
         bb = t.get_window_extent(rend)
         t.remove()
-        return bb.width + 3, bb.height + 2
+        halo = 2.2 * fig.dpi / 72   # o halo branco aumenta o espaço que o texto ocupa
+        return bb.width + 3 + halo, bb.height + 2 + halo
+
+    def sobre_outra_area(caixa, i):
+        """Rótulo de fora não pode cair em cima de outra área com dado."""
+        if pontos:
+            return False
+        pts = [inv.transform((caixa[0] + fx * (caixa[2] - caixa[0]), caixa[1] + fy * (caixa[3] - caixa[1])))
+               for fx in (0, .25, .5, .75, 1) for fy in (0, .5, 1)]
+        for j, outro in enumerate(itens):
+            g = outro.get("geom")
+            if j == i or g is None:
+                continue
+            if any(g.contains(Point(gx, gy)) for gx, gy in pts):
+                return True
+        return False
 
     def livre(caixa, i, linha_de=None):
         if caixa[0] < lim[0] or caixa[1] < lim[1] or caixa[2] > lim[2] or caixa[3] > lim[3]:
             return False
-        if any(_sobrepoe(caixa, o) for o in fixos + caixas):
+        if any(_sobrepoe(caixa, o) for o in fixos):
+            return False
+        if any(_sobrepoe(caixa, o, FOLGA_ROTULOS) for o in caixas):
             return False
         # não cobre o ponto/círculo de outra área (no modo áreas, nem o próprio fica de fora: a
         # etiqueta centrada nele é o caso normal, então i == -1 libera só esse)
@@ -644,6 +667,8 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
         if any(_linha_cruza(a, b, caixa) for a, b in linhas):
             return False
         if linha_de is not None:
+            if sobre_outra_area(caixa, i):
+                return False
             p1 = _borda_caixa(linha_de, caixa)
             if any(_linha_cruza(linha_de, p1, o) for o in caixas):
                 return False
@@ -686,7 +711,7 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
             ox, oy = ax_ - cx0, ay_ - cy0
             ang_fora = math.atan2(oy, ox) if (abs(ox) + abs(oy)) > 1 else math.pi / 2
             base = max(h * 1.1, 12) + raio[i]
-            d_max = 0.2 * max(W, H) + raio[i]   # linha de chamada longa demais confunde: vira número
+            d_max = CHAMADA_MAX * max(W, H) + raio[i]   # linha de chamada longa demais confunde: vira número
             angs = sorted((k * math.pi / 8 for k in range(16)),
                           key=lambda a: abs(math.atan2(math.sin(a - ang_fora), math.cos(a - ang_fora))))
             for mult in (1.0, 1.6, 2.3, 3.2, 4.3, 5.6, 7.2):
@@ -716,7 +741,8 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
             numerados.append(i)
     # 3) numeração em ordem de leitura (de cima para baixo, da esquerda para a direita); o
     #    número também procura lugar livre (se não couber sobre a área, sai com linha curta)
-    lado = fonte * fig.dpi / 72 * 1.25 + 2
+    # lado = diâmetro do círculo do número (texto fonte-0,6 com pad 0,2) + contorno
+    lado = (fonte - 0.6) * fig.dpi / 72 * 1.9 + 2
     for n, i in enumerate(sorted(numerados, key=lambda i: (-round(anc[i][1] / 20), anc[i][0])), 1):
         it = res[i]
         it["num"] = n
@@ -726,7 +752,7 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
         angs = sorted((k * math.pi / 8 for k in range(16)),
                       key=lambda a: abs(math.atan2(math.sin(a - ang_fora), math.cos(a - ang_fora))))
         achado = None
-        for d in (0, 1.3, 2.0, 2.8, 3.8, 5.0):
+        for d in (0, 1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8):
             for a in ([0] if d == 0 else angs):
                 ccx = ax_ + math.cos(a) * (d * lado + (raio[i] if d else 0))
                 ccy = ay_ + math.sin(a) * (d * lado + (raio[i] if d else 0))
@@ -736,6 +762,21 @@ def _posicionar_rotulos(fig, ax, itens, raio_px=None, pontos=False, fonte=5.6):
                     break
             if achado:
                 break
+        if achado is None:
+            # sem lugar perfeito: aceita cruzar linhas, mas nunca encostar em outro rótulo ou número
+            def sem_encostar(c):
+                return not (c[0] < lim[0] or c[1] < lim[1] or c[2] > lim[2] or c[3] > lim[3]) and \
+                    not any(_sobrepoe(c, o) for o in fixos) and not any(_sobrepoe(c, o, FOLGA_ROTULOS / 2) for o in caixas)
+            for d in (1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8, 7.2):
+                for a in angs:
+                    ccx = ax_ + math.cos(a) * (d * lado + raio[i])
+                    ccy = ay_ + math.sin(a) * (d * lado + raio[i])
+                    caixa = (ccx - lado / 2, ccy - lado / 2, ccx + lado / 2, ccy + lado / 2)
+                    if sem_encostar(caixa):
+                        achado = (caixa, d)
+                        break
+                if achado:
+                    break
         if achado is None:
             achado = ((ax_ - lado / 2, ay_ - lado / 2, ax_ + lado / 2, ay_ + lado / 2), 0)
         c, d = achado
