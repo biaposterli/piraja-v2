@@ -147,7 +147,9 @@ function escala(ax, lat, fx = 0.05, fy = 0.05) {
   [0, passo / 2, passo].forEach((v, i) => {
     s += texto(ax.X(bx + i * seg), ax.Y(by + h * 1.8), fmtG(v), { tam: 6.5, anc: "middle", halo: 2 * PT });
   });
-  s += texto(ax.X(bx + 2 * seg + seg * 0.15), ax.Y(by + h / 2), "km", { tam: 6.5, base: "central", halo: 2 * PT });
+  // "km" começa depois da metade direita do último número, para não encostar nele
+  const dKm = Math.max(ax.X(bx + seg * 0.15) - ax.X(bx), larguraTexto(fmtG(passo), 6.5 * PT) / 2 + 3);
+  s += texto(ax.X(bx + 2 * seg) + dKm, ax.Y(by + h / 2), "km", { tam: 6.5, base: "central", halo: 2 * PT });
   return s;
 }
 
@@ -202,20 +204,33 @@ function inset(rectFig, ufs, destaque, ext) {
 }
 
 // ---------------------------------------------------------------------------
-// etiquetas sem sobreposição (mesmo algoritmo de mapas._posicionar_rotulos; folga, halo e limite da chamada iguais),
+// etiquetas sem sobreposição. Base: mapas._posicionar_rotulos (folga, halo e limite da chamada iguais);
+// os grupos densos em coluna (passo 2) existem só no site,
 // em coordenadas de tela com y para cima, como no matplotlib
 // ---------------------------------------------------------------------------
 const sobrepoe = (a, b, folga = 1.5) => !(a[2] + folga <= b[0] || b[2] + folga <= a[0] || a[3] + folga <= b[1] || b[3] + folga <= a[1]);
-function linhaCruza(p0, p1, c, passos = 24) {
-  for (let k = 1; k < passos; k++) {
-    const t = k / passos, x = p0[0] + (p1[0] - p0[0]) * t, y = p0[1] + (p1[1] - p0[1]) * t;
-    if (c[0] <= x && x <= c[2] && c[1] <= y && y <= c[3]) return true;
+function linhaCruza(p0, p1, c) {
+  // interseção exata do segmento p0-p1 com o interior do retângulo c (Liang–Barsky)
+  let t0 = 0, t1 = 1;
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+  for (const [p, q] of [[-dx, p0[0] - c[0]], [dx, c[2] - p0[0]], [-dy, p0[1] - c[1]], [dy, c[3] - p0[1]]]) {
+    if (p === 0) { if (q <= 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
   }
-  return false;
+  return t1 - t0 > 1e-6;
 }
-function segsCruzam(a, b, c, d) {
+function segsCruzam(a, b, c, d, folga = 2) {
+  // cruzam, ou passam a menos de "folga" px uma da outra (uma linha encostando na outra também confunde)
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return true;
+  const dist = (p, q, r) => {
+    const vx = r[0] - q[0], vy = r[1] - q[1], L2 = vx * vx + vy * vy;
+    const t = L2 ? Math.max(0, Math.min(1, ((p[0] - q[0]) * vx + (p[1] - q[1]) * vy) / L2)) : 0;
+    return Math.hypot(p[0] - q[0] - t * vx, p[1] - q[1] - t * vy);
+  };
+  return Math.min(dist(a, c, d), dist(b, c, d), dist(c, a, b), dist(d, a, b)) < folga;
 }
 function bordaCaixa(p, c, gap = 1.5) {
   const cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2, dx = p[0] - cx, dy = p[1] - cy;
@@ -241,12 +256,50 @@ const FOLGA_ROTULOS = 6;
 // linha de chamada no máximo deste tamanho (fração do mapa); acima disso a área vira número
 const CHAMADA_MAX = 0.11;
 
+/** Distribui as linhas de uma lista em colunas dentro de maxW × maxH (px), diminuindo a letra até
+ * fsMin; se ainda não couber, corta e termina com "… e mais N". */
+function arranjoLista(linhas, maxW, maxH, fsMax, fsMin = 3.8) {
+  const tenta = (ls, fs) => {
+    const lh = fs * PT * 1.35 * 1.2, gap = 2.4 * fs * PT;
+    const rows = Math.max(1, Math.floor(maxH / lh));
+    const ncol = Math.ceil(ls.length / rows), por = Math.ceil(ls.length / ncol);
+    const larg = Array.from({ length: ncol }, (_, c) => Math.max(0, ...ls.slice(c * por, (c + 1) * por).map((l) => larguraTexto(l, fs * PT))));
+    const w = larg.reduce((a, b) => a + b, 0) + gap * (ncol - 1);
+    return w <= maxW ? { linhas: ls, fs, lh, gap, ncol, por, larg, w, h: por * lh } : null;
+  };
+  for (let fs = fsMax; fs >= fsMin - 1e-9; fs -= 0.2) { const r = tenta(linhas, fs); if (r) return r; }
+  for (let n = linhas.length - 1; n >= 1; n--) {
+    const r = tenta([...linhas.slice(0, n), `… e mais ${linhas.length - n} (veja a tabela)`], fsMin);
+    if (r) return r;
+  }
+  return tenta(linhas.slice(0, 1), fsMin) || { linhas: [], fs: fsMin, lh: 0, gap: 0, ncol: 0, por: 0, larg: [], w: 0, h: 0 };
+}
+
+function textoLista(arr, x, yTop) {
+  let s = "", cx = x;
+  for (let c = 0; c < arr.ncol; c++) {
+    arr.linhas.slice(c * arr.por, (c + 1) * arr.por).forEach((l, i) => { s += texto(cx, yTop + i * arr.lh, l, { tam: arr.fs, base: "hanging" }); });
+    cx += arr.larg[c] + arr.gap;
+  }
+  return s;
+}
+
+// lista de áreas numeradas ao lado do mapa (modo áreas): abaixo da legenda, até o rodapé
+const TOPO_LISTA = 0.335;
+function arranjoListaLado(linhasL, temAviso) {
+  const x0 = fig(0.765, 0)[0], yLista = fig(0, TOPO_LISTA - 0.025)[1], yFim = fig(0, 0.045)[1];
+  return arranjoLista(linhasL, FW - 6 - x0, yFim - yLista - (temAviso ? 16 : 0), linhasL.length <= 12 ? 5.6 : 4.9);
+}
+const listaInteira = (arr, ls) => arr.linhas.length === ls.length && !String(arr.linhas[arr.linhas.length - 1] || "").startsWith("… e mais");
+
+const avisoSem = (n) => `${n} ${n === 1 ? "área ficou" : "áreas ficaram"} sem rótulo por falta de espaço (veja a tabela)`;
+
 function textoRotulo(it, pontos, modo) {
   if (modo === "valor") return `${br(it.valor)}%`;
   return pontos ? `${it.nome} (${br(it.valor)}%)` : `${it.nome}\n${br(it.valor)}%`;
 }
 
-function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome") {
+function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome", reserva = null, tentativa = 0) {
   // tela com y para cima: (px, FH - py)
   const T = (x, y) => [ax.X(x), FH - ax.Y(y)];
   const inv = (px, py) => ax.inv(px, FH - py);
@@ -254,6 +307,7 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
   const W = ax.w, H = ax.h;
   const lim = [axb.x0 + 3, axb.y0 + 3, axb.x1 - 3, axb.y1 - 3];
   const fixos = [[axb.x0 + 0.885 * W, axb.y0 + 0.83 * H, axb.x1, axb.y1], [axb.x0, axb.y0, axb.x0 + 0.36 * W, axb.y0 + 0.13 * H]];
+  if (reserva) fixos.push(reserva);   // espaço guardado para a lista de áreas numeradas (modo círculos)
   const caixas = [], linhas = [];
   const anc = itens.map((it) => T(it.x, it.y));
   const raio = raioPx || itens.map(() => 4.0);
@@ -285,7 +339,7 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
     if (linhaDe) {
       if (sobreOutraArea(c, i)) return false;
       const p1 = bordaCaixa(linhaDe, c);
-      if (caixas.some((o) => linhaCruza(linhaDe, p1, o))) return false;
+      if (caixas.some((o) => linhaCruza(linhaDe, p1, o)) || fixos.some((o) => linhaCruza(linhaDe, p1, o))) return false;
       if (linhas.some(([a, b]) => segsCruzam(linhaDe, p1, a, b))) return false;
       if (obstAnc.some((o, j) => j !== i && linhaCruza(linhaDe, p1, o))) return false;
     }
@@ -293,18 +347,22 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
   };
   const ordem = itens.map((_, i) => i).sort((a, b) => itens[b].prioridade - itens[a].prioridade || a - b);
   const res = itens.map((it) => ({ ...it }));
+  const med = res.map((it) => { it.texto = textoRotulo(it, pontos, modo); return medidaTexto(it.texto, fonte); });
+  // lado da caixa do número = diâmetro do círculo desenhado (ver desenharRotulos) + o contorno
+  const rNum = ((fonte - 0.6) * PT) * 0.75 + 0.2 * (fonte - 0.6) * PT;
+  const lado = 2 * rNum + 2;
+  const maxDim = Math.max(W, H);
   const numerados = [];
+  const pendentes = [];
+
+  // 1) dentro da área (ou ao lado do círculo), deslocando um pouco se preciso
   for (const i of ordem) {
     const it = res[i];
     const [axx, ayy] = anc[i];
-    const txt = textoRotulo(it, pontos, modo);
-    const [w, h] = medidaTexto(txt, fonte);
-    it.texto = txt;
-    let feito = false;
+    const [w, h] = med[i];
+    if (modo === "numero") { pendentes.push(i); continue; }
     let cands;
-    if (modo === "numero") {
-      cands = [];
-    } else if (pontos) {
+    if (pontos) {
       const r = raio[i];
       cands = [[axx + r + 3 + w / 2, ayy], [axx - r - 3 - w / 2, ayy], [axx, ayy + r + 2 + h / 2], [axx, ayy - r - 2 - h / 2]];
     } else {
@@ -316,14 +374,212 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
         const [gx, gy] = inv(ccx, ccy);
         if (!it.geom || !contem(it.geom, gx, gy)) continue;
       }
-      if (livre(c, i)) { it.modo = "dentro"; it.caixa = c; feito = true; break; }
+      if (livre(c, i)) {
+        it.modo = "dentro"; it.caixa = c; caixas.push(c);
+        [it.lx, it.ly] = inv(ccx, ccy);
+        break;
+      }
     }
-    if (!feito && modo !== "numero") {
-      const ox = axx - cx0, oy = ayy - cy0;
-      const angFora = Math.abs(ox) + Math.abs(oy) > 1 ? Math.atan2(oy, ox) : Math.PI / 2;
+    if (!it.modo) pendentes.push(i);
+  }
+
+  // caixa livre para um rótulo de fora (não cobre rótulo, ponto, linha nem outra área com dado)
+  const caixaLivre = (c) => !(c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) &&
+    !fixos.some((o) => sobrepoe(c, o)) && !caixas.some((o) => sobrepoe(c, o, FOLGA_ROTULOS)) &&
+    !obstAnc.some((o) => sobrepoe(c, o, 0.5)) && !linhas.some(([a, b]) => linhaCruza(a, b, c)) && !sobreOutraArea(c, -1);
+  const linhaLivre = (p0, p1) => !caixas.some((o) => linhaCruza(p0, p1, o)) && !fixos.some((o) => linhaCruza(p0, p1, o)) &&
+    !linhas.some(([a, b]) => segsCruzam(p0, p1, a, b));
+
+  // 2) áreas vizinhas que não couberam viram um grupo; os rótulos do grupo vão para uma
+  //    coluna ao lado dele, na mesma ordem vertical das áreas, e as linhas não se cruzam
+  const RAIO_GRUPO = 0.085 * maxDim;
+  const grupos = [];
+  const visto = new Set();
+  for (const i of pendentes) {
+    if (visto.has(i)) continue;
+    const g = [i]; visto.add(i);
+    for (let k = 0; k < g.length; k++) {
+      for (const j of pendentes) {
+        if (visto.has(j)) continue;
+        if (Math.hypot(anc[g[k]][0] - anc[j][0], anc[g[k]][1] - anc[j][1]) < RAIO_GRUPO) { g.push(j); visto.add(j); }
+      }
+    }
+    grupos.push(g);
+  }
+  grupos.sort((a, b) => b.length - a.length);
+
+  // Coloca os itens de g numa coluna em x = X (sd = "dir": a coluna começa em X; "esq": termina em X).
+  // Cada item entra como nome e valor ou, se não couber, como número (opção 1). Programação
+  // dinâmica na ordem vertical das áreas: as linhas saem na mesma ordem e não se cruzam.
+  const PENA_NUMERO = 400, PENA_FORA = 4000;
+  const encaixar = (g, sd, X) => {
+    const n = g.length, passo = 3, y0 = lim[1];
+    const m = Math.floor((lim[3] - lim[1]) / passo) + 1;
+    const ordY = g.map((_, k) => k).sort((a, b) => anc[g[a]][1] - anc[g[b]][1] || anc[g[a]][0] - anc[g[b]][0]);
+    // opção 0 = nome e valor, 1 = número; a altura usada no espaçamento é a maior do grupo
+    const hTxt = Math.max(...g.map((i) => med[i][1]));
+    const alt = [modo === "numero" ? lado : hTxt, lado];
+    const dimOp = (k, o) => (o === 1 || modo === "numero" ? [lado, lado] : med[g[k]]);
+    const caixaEm = (wh, y) => { const [w, h] = wh; return sd === "dir" ? [X, y - h / 2, X + w, y + h / 2] : [X - w, y - h / 2, X, y + h / 2]; };
+    // a linha chega ao meio da lateral do rótulo voltada para o mapa: como todos os rótulos da
+    // coluna começam no mesmo x, nenhuma linha atravessa outro rótulo da coluna
+    const porta = (y, num) => [sd === "dir" ? X - (num ? 0.5 : 1.5) : X + (num ? 0.5 : 1.5), y];
+    const compMax = 0.2 * maxDim;
+    const INF = 1e18;
+    // dp[o][p]: menor custo com o último item colocado na opção o, centrado em y0 + p*passo;
+    // nada: custo sem nenhum item colocado ainda. Um item pode ficar fora da coluna (PENA_FORA).
+    let dp = [new Float64Array(m).fill(INF), new Float64Array(m).fill(INF)];
+    let nada = 0;
+    const hist = [];
+    for (let t = 0; t < n; t++) {
+      const k = ordY[t], i = g[k];
+      const [axx, ayy] = anc[i];
+      const pm = dp.map(() => new Float64Array(m)), pa = dp.map(() => new Int32Array(m));
+      dp.forEach((pv, o) => { let b = INF, bi = -1; for (let p = 0; p < m; p++) { if (pv[p] < b) { b = pv[p]; bi = p; } pm[o][p] = b; pa[o][p] = bi; } });
+      const novo = [new Float64Array(m).fill(INF), new Float64Array(m).fill(INF)];
+      const de = [new Int32Array(m).fill(-2), new Int32Array(m).fill(-2)];   // -2 = ficou fora (mantém), -1 = primeiro colocado
+      const deO = [new Int8Array(m).fill(-1), new Int8Array(m).fill(-1)];
+      // ficar fora: o estado anterior continua valendo
+      for (let o = 0; o < 2; o++) for (let p = 0; p < m; p++) if (dp[o][p] < INF) { novo[o][p] = dp[o][p] + PENA_FORA; de[o][p] = -2; }
+      for (let oc = 0; oc < (modo === "numero" ? 1 : 2); oc++) {
+        const ehNum = oc === 1 || modo === "numero";
+        for (let p = 0; p < m; p++) {
+          const y = y0 + p * passo;
+          let base = nada, a = -1, ao = -1;
+          for (let op = 0; op < 2; op++) {
+            const q = Math.floor((y - (alt[op] + alt[oc]) / 2 - FOLGA_ROTULOS - y0) / passo);
+            if (q >= 0 && pm[op][q] < base) { base = pm[op][q]; a = pa[op][q]; ao = op; }
+          }
+          if (base >= INF) continue;
+          const c = caixaEm(dimOp(k, oc), y);
+          const p1 = porta(y, ehNum);
+          const comp = Math.hypot(p1[0] - axx, p1[1] - ayy);
+          if (comp > compMax || !caixaLivre(c) || !linhaLivre([axx, ayy], p1)) continue;
+          // nos círculos proporcionais a linha pode passar sobre outro círculo (nunca sobre texto)
+          if (!pontos && obstAnc.some((o, j) => j !== i && linhaCruza([axx, ayy], p1, o))) continue;
+          const v = base + Math.abs(y - ayy) + 1.5 * comp + (oc ? PENA_NUMERO : 0);
+          if (v < novo[oc][p]) { novo[oc][p] = v; de[oc][p] = a; deO[oc][p] = ao; }
+        }
+      }
+      hist.push([de, deO]);
+      dp = novo; nada += PENA_FORA;
+    }
+    let melhor = nada, bp = -1, bo = -1;
+    dp.forEach((pv, o) => { for (let p = 0; p < m; p++) if (pv[p] < melhor) { melhor = pv[p]; bp = p; bo = o; } });
+    if (bp < 0) return null;
+    const ys = new Array(n).fill(null), qual = new Array(n).fill(0);
+    let p = bp, o = bo;
+    for (let t = n - 1; t >= 0; t--) {
+      const k = ordY[t];
+      if (o < 0) continue;   // nenhum colocado antes deste ponto: os anteriores ficaram fora
+      const [de, deO] = hist[t];
+      const d = de[o][p];
+      if (d === -2) continue; // este ficou fora; o estado (o, p) vem de um item anterior
+      ys[k] = y0 + p * passo; qual[k] = o === 1 || modo === "numero" ? 1 : 0;
+      const no = deO[o][p]; p = d; o = d === -1 ? -1 : no;
+    }
+    const dentroCol = g.map((_, k) => k).filter((k) => ys[k] !== null);
+    const dimK = (k) => dimOp(k, qual[k]);
+    const seg = (k) => [anc[g[k]], porta(ys[k], qual[k])];
+    // desfaz cruzamentos que ainda sobrarem trocando de lugar itens da mesma altura
+    for (let v = 0; v < n * n; v++) {
+      let trocou = false;
+      for (const a of dentroCol) {
+        for (const b of dentroCol) {
+          if (b <= a || trocou) continue;
+          const [s0, s1] = seg(a), [t0, t1] = seg(b);
+          if (!segsCruzam(s0, s1, t0, t1) || qual[a] !== qual[b]) continue;
+          [ys[a], ys[b]] = [ys[b], ys[a]];
+          const segOk = (k) => { const [p0, p1] = seg(k); return linhaLivre(p0, p1) && (pontos || !obstAnc.some((o, j) => j !== g[k] && linhaCruza(p0, p1, o))); };
+          if (caixaLivre(caixaEm(dimK(a), ys[a])) && caixaLivre(caixaEm(dimK(b), ys[b])) && segOk(a) && segOk(b)) trocou = true;
+          else [ys[a], ys[b]] = [ys[b], ys[a]];
+        }
+        if (trocou) break;
+      }
+      if (!trocou) break;
+    }
+    // confere: nenhuma linha da coluna cruza outra
+    for (const a of dentroCol) for (const b of dentroCol) {
+      if (b > a && segsCruzam(...seg(a), ...seg(b))) return null;
+    }
+    return { custo: melhor, itens: dentroCol.map((k) => ({ i: g[k], c: caixaEm(dimK(k), ys[k]), num: !!qual[k], seg: seg(k) })),
+      fora: g.filter((_, k) => ys[k] === null) };
+  };
+
+  const aplicar = (sol) => {
+    for (const { i, c, num, seg } of sol.itens) {
+      const it = res[i];
+      caixas.push(c);
+      linhas.push(seg);
+      it.linha = [inv(...seg[0]), inv(...seg[1])];
+      if (num) { it.modo = "numero"; it._cx = c; it._seg = seg; [it.nx, it.ny] = inv((c[0] + c[2]) / 2, (c[1] + c[3]) / 2); numerados.push(i); }
+      else { it.modo = "chamada"; it.caixa = c; [it.lx, it.ly] = inv((c[0] + c[2]) / 2, (c[1] + c[3]) / 2); }
+    }
+  };
+  const melhorColuna = (g, sd) => {
+    const gx0 = Math.min(...g.map((i) => anc[i][0] - raio[i])), gx1 = Math.max(...g.map((i) => anc[i][0] + raio[i]));
+    let melhor = null;
+    for (const off of [12, 24, 40, 64, 100, 150, 210]) {
+      const sol = encaixar(g, sd, sd === "dir" ? gx1 + off : gx0 - off);
+      if (sol && (!melhor || sol.custo + off < melhor.custo + melhor.off)) melhor = { ...sol, off };
+    }
+    return melhor;
+  };
+  const colunaGrupo = (g) => {
+    const xs = g.map((i) => anc[i][0]).sort((a, b) => a - b);
+    const xm = xs[Math.floor(xs.length / 2)];
+    const planos = [[["dir", g]], [["esq", g]]];
+    const oeste = g.filter((i) => anc[i][0] < xm), leste = g.filter((i) => anc[i][0] >= xm);
+    if (oeste.length && leste.length) planos.push([["esq", oeste], ["dir", leste]], [["dir", leste], ["esq", oeste]]);
+    let melhor = null;
+    for (const plano of planos) {
+      const nc = caixas.length, nl = linhas.length, nn = numerados.length;
+      const sols = [];
+      let custo = 0;
+      for (const [sd, sub] of plano) {
+        const sol = melhorColuna(sub, sd);
+        if (!sol || !sol.itens.length) { custo = Infinity; break; }
+        custo += sol.custo + sol.off;
+        sols.push(sol);
+        aplicar(sol);   // provisório: o segundo lado já respeita o primeiro
+      }
+      caixas.length = nc; linhas.length = nl; numerados.length = nn;
+      for (const sol of sols) for (const { i } of sol.itens) { const it = res[i]; delete it.modo; delete it.linha; delete it.caixa; }
+      if (custo < Infinity && (!melhor || custo < melhor.custo)) melhor = { custo, sols };
+    }
+    if (!melhor) return null;
+    for (const sol of melhor.sols) aplicar(sol);
+    return melhor.sols.flatMap((sol) => sol.fora);
+  };
+
+  const isolados = [];
+  for (const g of grupos) {
+    // o que não coube numa coluna tenta outra (em geral do outro lado), até 3 colunas
+    let resto = g;
+    for (let r = 0; r < 3 && resto.length >= 2; r++) {
+      const fora = colunaGrupo(resto);
+      if (fora === null) break;
+      resto = fora;
+    }
+    isolados.push(...resto);
+  }
+
+  // 3) área isolada: fora, num espaço livre próximo, com linha de chamada curta
+  const angsDe = (axx, ayy) => {
+    const ox = axx - cx0, oy = ayy - cy0;
+    const angFora = Math.abs(ox) + Math.abs(oy) > 1 ? Math.atan2(oy, ox) : Math.PI / 2;
+    return Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).sort((a, b) => angDiff(a, angFora) - angDiff(b, angFora));
+  };
+  const semNumero = [];
+  for (const i of isolados.sort((a, b) => itens[b].prioridade - itens[a].prioridade || a - b)) {
+    const it = res[i];
+    const [axx, ayy] = anc[i];
+    const [w, h] = med[i];
+    let feito = false;
+    if (modo !== "numero") {
       const base = Math.max(h * 1.1, 12) + raio[i];
-      const dMax = CHAMADA_MAX * Math.max(W, H) + raio[i];
-      const angs = Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).sort((a, b) => angDiff(a, angFora) - angDiff(b, angFora));
+      const dMax = CHAMADA_MAX * maxDim + raio[i];
+      const angs = angsDe(axx, ayy);
       for (const mult of [1.0, 1.6, 2.3, 3.2, 4.3, 5.6, 7.2]) {
         if (base * mult > dMax) break;
         for (const a of angs) {
@@ -331,35 +587,27 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
           const ccx = axx + Math.cos(a) * (d + (w / 2) * Math.abs(Math.cos(a)));
           const ccy = ayy + Math.sin(a) * (d + (h / 2) * Math.abs(Math.sin(a)));
           const c = [ccx - w / 2, ccy - h / 2, ccx + w / 2, ccy + h / 2];
-          if (livre(c, i, [axx, ayy])) { it.modo = "chamada"; it.caixa = c; feito = true; break; }
+          if (livre(c, i, [axx, ayy])) {
+            it.modo = "chamada"; it.caixa = c; caixas.push(c);
+            const p1 = bordaCaixa([axx, ayy], c);
+            linhas.push([[axx, ayy], p1]);
+            it.linha = [inv(axx, ayy), inv(...p1)];
+            [it.lx, it.ly] = inv(ccx, ccy);
+            feito = true; break;
+          }
         }
         if (feito) break;
       }
     }
-    if (feito) {
-      caixas.push(it.caixa);
-      const c = it.caixa;
-      if (it.modo === "chamada") {
-        const p1 = bordaCaixa([axx, ayy], c);
-        linhas.push([[axx, ayy], p1]);
-        it.linha = [inv(axx, ayy), inv(...p1)];
-      }
-      [it.lx, it.ly] = inv((c[0] + c[2]) / 2, (c[1] + c[3]) / 2);
-    } else { it.modo = "numero"; numerados.push(i); }
+    if (!feito) semNumero.push(i);
   }
-  // numeração em ordem de leitura (de cima para baixo, da esquerda para a direita)
-  // lado da caixa do número = diâmetro do círculo desenhado (ver desenharRotulos) + o contorno
-  const rNum = ((fonte - 0.6) * PT) * 0.75 + 0.2 * (fonte - 0.6) * PT;
-  const lado = 2 * rNum + 2;
-  const pyRoundInt = (v) => { const f = Math.floor(v), d = v - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 ? f + 1 : f); };
-  numerados.sort((a, b) => (-pyRoundInt(anc[a][1] / 20)) - (-pyRoundInt(anc[b][1] / 20)) || anc[a][0] - anc[b][0]);
-  numerados.forEach((i, idx) => {
+
+  // 4) o que sobrou vira número: sobre a área, ou ao lado com linha curta que não cruza nada
+  for (const i of semNumero) {
     const it = res[i];
-    it.num = idx + 1;
     const [axx, ayy] = anc[i];
-    const ox = axx - cx0, oy = ayy - cy0;
-    const angFora = Math.abs(ox) + Math.abs(oy) > 1 ? Math.atan2(oy, ox) : Math.PI / 2;
-    const angs = Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).sort((a, b) => angDiff(a, angFora) - angDiff(b, angFora));
+    it.modo = "numero";
+    const angs = angsDe(axx, ayy);
     let achado = null;
     for (const d of [0, 1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8]) {
       for (const a of d === 0 ? [0] : angs) {
@@ -370,56 +618,171 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome"
       }
       if (achado) break;
     }
-    // sem lugar perfeito: aceita cruzar linhas, mas nunca encostar em outro rótulo ou número
-    const semEncostar = (c) => !(c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) &&
-      !fixos.some((o) => sobrepoe(c, o)) && !caixas.some((o) => sobrepoe(c, o, FOLGA_ROTULOS / 2));
+    // sem lugar perfeito: pode cobrir pontos e áreas, mas não encosta em rótulo nem cruza linha
     for (const d of achado ? [] : [1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8, 7.2]) {
       for (const a of angs) {
         const ccx = axx + Math.cos(a) * (d * lado + raio[i]);
         const ccy = ayy + Math.sin(a) * (d * lado + raio[i]);
         const c = [ccx - lado / 2, ccy - lado / 2, ccx + lado / 2, ccy + lado / 2];
-        if (semEncostar(c)) { achado = [c, d]; break; }
+        const p1 = bordaCaixa([axx, ayy], c, 0.5);
+        if (!(c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) && !fixos.some((o) => sobrepoe(c, o)) &&
+          !caixas.some((o) => sobrepoe(c, o, FOLGA_ROTULOS / 2)) && !linhas.some(([p, q]) => linhaCruza(p, q, c)) && linhaLivre([axx, ayy], p1)) {
+          achado = [c, d]; break;
+        }
       }
       if (achado) break;
     }
-    if (!achado) achado = [[axx - lado / 2, ayy - lado / 2, axx + lado / 2, ayy + lado / 2], 0];
+    // último recurso: o número fica junto da área, sem linha, num ponto que nenhuma linha atravessa
+    for (const f of achado ? [] : [0, 0.4, 0.8, 1.2, 1.6, 2.0]) {
+      for (const a of f === 0 ? [0] : angs) {
+        const ccx = axx + Math.cos(a) * f * lado, ccy = ayy + Math.sin(a) * f * lado;
+        const c = [ccx - lado / 2, ccy - lado / 2, ccx + lado / 2, ccy + lado / 2];
+        if (!caixas.some((o) => sobrepoe(c, o, 1)) && !linhas.some(([p, q]) => linhaCruza(p, q, c)) && !fixos.some((o) => sobrepoe(c, o))) { achado = [c, 0]; break; }
+      }
+      if (achado) break;
+    }
+    // sem nenhum lugar limpo: a área fica sem rótulo (a figura avisa) em vez de sobrepor
+    if (!achado) { it.modo = "sem"; continue; }
     const [c, d] = achado;
     caixas.push(c);
+    it._cx = c;
     [it.nx, it.ny] = inv((c[0] + c[2]) / 2, (c[1] + c[3]) / 2);
     if (d) {
       const p1 = bordaCaixa([axx, ayy], c, 0.5);
-      linhas.push([[axx, ayy], p1]);
+      it._seg = [[axx, ayy], p1];
+      linhas.push(it._seg);
       it.linha = [inv(axx, ayy), inv(...p1)];
     }
-  });
+    numerados.push(i);
+  }
+  // numeração na ordem de leitura dos círculos (de cima para baixo, da esquerda para a direita)
+  const pyRoundInt = (v) => { const f = Math.floor(v), d = v - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 ? f + 1 : f); };
+  const telaNum = (i) => T(res[i].nx, res[i].ny);
+  numerados.sort((a, b) => (-pyRoundInt(telaNum(a)[1] / 20)) - (-pyRoundInt(telaNum(b)[1] / 20)) || telaNum(a)[0] - telaNum(b)[0]);
+  numerados.forEach((i, idx) => { res[i].num = idx + 1; });
+  // um número só fica no mapa se couber na lista ao lado; os de menos prioridade saem (ficam sem rótulo)
+  if (!pontos && numerados.length) {
+    const nSem0 = res.filter((it) => it.modo === "sem").length;
+    const cabe = (nums) => {
+      const ls = nums.map((i, idx) => `${idx + 1}  ${res[i].nome} (${br(res[i].valor)}%)`);
+      return listaInteira(arranjoListaLado(ls, nSem0 + numerados.length - nums.length > 0), ls);
+    };
+    if (!cabe(numerados)) {
+      const porPrior = [...numerados].sort((a, b) => itens[b].prioridade - itens[a].prioridade || a - b);
+      let lo = 0, hi = numerados.length;   // maior k com os k mais prioritários cabendo
+      while (lo < hi) {
+        const k = Math.ceil((lo + hi) / 2);
+        const ficam = new Set(porPrior.slice(0, k));
+        if (cabe(numerados.filter((i) => ficam.has(i)))) lo = k; else hi = k - 1;
+      }
+      const sai = new Set(porPrior.slice(lo)), fora = new Set();
+      for (const i of sai) {
+        const it = res[i];
+        if (it._cx) fora.add(it._cx);
+        if (it._seg) fora.add(it._seg);
+        it.modo = "sem"; delete it.num; delete it.linha; delete it.nx; delete it.ny;
+      }
+      for (let q = caixas.length - 1; q >= 0; q--) if (fora.has(caixas[q])) caixas.splice(q, 1);
+      for (let q = linhas.length - 1; q >= 0; q--) if (fora.has(linhas[q])) linhas.splice(q, 1);
+      const fica = numerados.filter((i) => !sai.has(i));
+      numerados.length = 0; numerados.push(...fica);
+      numerados.forEach((i, idx) => { res[i].num = idx + 1; });
+    }
+  }
   // no modo círculos, a lista de numerados vai para um canto livre dentro do mapa
   const info = { listaAx: null };
-  if (numerados.length && pontos) {
-    const nLinhas = numerados.length + 1;
-    const larg = Math.max(...numerados.map((i) => medidaTexto(`${res[i].num}  ${res[i].nome} (${br(res[i].valor)}%)`, fonte)[0])) + 14;
-    const alt = nLinhas * (fonte * DPI / 72) * 1.45 + 8;
-    const cantos = [
-      [axb.x0 + 6, axb.y1 - 6 - alt, axb.x0 + 6 + larg, axb.y1 - 6],
-      [axb.x1 - 6 - larg, axb.y0 + 6, axb.x1 - 6, axb.y0 + 6 + alt],
-      [axb.x0 + 6, axb.y0 + 0.14 * H, axb.x0 + 6 + larg, axb.y0 + 0.14 * H + alt],
-    ];
-    const custo = (c) => caixas.filter((o) => sobrepoe(c, o, 0)).length * 3 + obstAnc.filter((o) => sobrepoe(c, o, 0)).length;
-    let melhor = cantos[0];
-    for (const c of cantos) if (custo(c) < custo(melhor)) melhor = c;
+  if ((numerados.length || res.some((it) => it.modo === "sem")) && pontos) {
+    // a lista vai para um espaço do mapa sem rótulo, linha nem círculo
+    const linhasDe = (nums) => {
+      const nSem = res.filter((it) => it.modo === "sem").length + (numerados.length - nums.length);
+      return [...nums.map((i) => `${res[i].num}  ${res[i].nome} (${br(res[i].valor)}%)`), ...(nSem ? [avisoSem(nSem)] : [])];
+    };
+    // lista cortada não serve: um número no mapa precisa estar na lista
+    const medida = (ls) => {
+      const arr = arranjoLista(ls, 0.42 * W, 0.6 * H, fonte);
+      if (!listaInteira(arr, ls)) return [Infinity, Infinity];
+      return [Math.max(arr.w, larguraTexto("Áreas numeradas", fonte * PT)) + fonte * PT, (arr.por + 1) * arr.lh + fonte * PT];
+    };
+    const cands = (larg, alt) => {
+      const l = [[axb.x0 + 6, axb.y1 - 6 - alt], [axb.x1 - 6 - larg, axb.y0 + 6], [axb.x0 + 6, axb.y0 + 0.14 * H]];
+      for (let fy = 0; fy <= 1; fy += 1 / 16) for (let fx = 0; fx <= 1; fx += 1 / 16) l.push([axb.x0 + 6 + fx * (W - 12 - larg), axb.y0 + 6 + fy * (H - 12 - alt)]);
+      return l;
+    };
+    const custo = (c, fora = new Set()) => {
+      if (c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) return Infinity;
+      return caixas.filter((o) => !fora.has(o) && sobrepoe(c, o, 2)).length * 100 + linhas.filter((ln) => !fora.has(ln) && linhaCruza(ln[0], ln[1], c)).length * 100 +
+        fixos.filter((o) => o !== reserva && sobrepoe(c, o, 0)).length * 100 + obstAnc.filter((o) => sobrepoe(c, o, 0)).length;
+    };
+    const procura = (larg, alt, fora) => {
+      let melhor = null, mc = Infinity;
+      if (!Number.isFinite(larg)) return [null, Infinity];
+      if (reserva && larg <= reserva[2] - reserva[0] + 0.5 && alt <= reserva[3] - reserva[1] + 0.5) return [[reserva[0], reserva[3] - alt, reserva[0] + larg, reserva[3]], 0];
+      for (const [x, y] of cands(larg, alt)) { const c = [x, y, x + larg, y + alt]; const v = custo(c, fora); if (v < mc) { mc = v; melhor = c; } }
+      return [melhor, mc];
+    };
+    let [larg, alt] = medida(linhasDe(numerados));
+    let [melhor, mc] = procura(larg, alt, new Set());
+    // sem espaço livre: guarda o lugar da lista antes (onde há menos áreas) e posiciona tudo de novo
+    if (mc >= 100 && tentativa < 3 && Number.isFinite(larg)) {
+      const folga = 1 + 0.25 * (tentativa + 1);
+      const lR = larg * Math.min(folga, 1.4), aR = Math.min(alt * folga, 0.8 * H);
+      let rMelhor = null, rc = Infinity;
+      for (const [x, y] of cands(lR, aR)) {
+        const c = [x, y, x + lR, y + aR];
+        if (c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3] || fixos.some((o) => sobrepoe(c, o, 0))) continue;
+        const v = obstAnc.filter((o) => sobrepoe(c, o, 0)).length;
+        if (v < rc) { rc = v; rMelhor = c; }
+      }
+      if (rMelhor) return posicionarRotulos(ax, itens, raioPx, pontos, fonte, modo, rMelhor, tentativa + 1);
+    }
+    // ainda sem espaço: os números das áreas com menos pacientes saem (ficam sem rótulo) até a lista caber
+    if (mc >= 100) {
+      const porPrior = [...numerados].sort((a, b) => itens[a].prioridade - itens[b].prioridade);
+      for (let k = 1; k <= porPrior.length && mc >= 100; k++) {
+        const sai = new Set(porPrior.slice(0, k));
+        const fica = numerados.filter((i) => !sai.has(i));
+        const fora = new Set();
+        for (const i of sai) { if (res[i]._cx) fora.add(res[i]._cx); if (res[i]._seg) fora.add(res[i]._seg); }
+        [larg, alt] = medida(linhasDe(fica));
+        [melhor, mc] = procura(larg, alt, fora);
+        if (mc < 100) {
+          for (const i of sai) { const it = res[i]; it.modo = "sem"; delete it.num; delete it.linha; delete it.nx; delete it.ny; }
+          for (let q = caixas.length - 1; q >= 0; q--) if (fora.has(caixas[q])) caixas.splice(q, 1);
+          for (let q = linhas.length - 1; q >= 0; q--) if (fora.has(linhas[q])) linhas.splice(q, 1);
+          numerados.length = 0; numerados.push(...fica);
+          numerados.forEach((i, idx) => { res[i].num = idx + 1; });
+        }
+      }
+    }
+    // nem assim: nenhum número fica (todos entram no aviso)
+    if (!Number.isFinite(larg)) {
+      const fora = new Set();
+      for (const i of numerados) { const it = res[i]; if (it._cx) fora.add(it._cx); if (it._seg) fora.add(it._seg); it.modo = "sem"; delete it.num; delete it.linha; delete it.nx; delete it.ny; }
+      for (let q = caixas.length - 1; q >= 0; q--) if (fora.has(caixas[q])) caixas.splice(q, 1);
+      for (let q = linhas.length - 1; q >= 0; q--) if (fora.has(linhas[q])) linhas.splice(q, 1);
+      numerados.length = 0;
+      [larg, alt] = medida(linhasDe([]));
+      [melhor, mc] = procura(larg, alt, new Set());
+    }
+    if (!melhor) melhor = [axb.x0 + 6, axb.y1 - 6 - alt, axb.x0 + 6 + larg, axb.y1 - 6];
+    caixas.push(melhor);
     info.listaAx = [(melhor[0] - axb.x0) / W, (melhor[3] - axb.y0) / H];
   }
   return { res, info };
 }
 
-function desenharRotulos(ax, res, info, fonte = 5.6, topo = 0.335) {
+function desenharRotulos(ax, res, info, fonte = 5.6, topo = TOPO_LISTA) {
   let s = "";
   const lista = [];
+  // todas as linhas primeiro: nenhum texto ou número fica por baixo de uma linha
   for (const it of res) {
     if (it.linha) {
       const [[x0, y0], [x1, y1]] = it.linha;
       s += `<line x1="${ax.X(x0).toFixed(1)}" y1="${ax.Y(y0).toFixed(1)}" x2="${ax.X(x1).toFixed(1)}" y2="${ax.Y(y1).toFixed(1)}" stroke="${TINTA}" stroke-width="${0.45 * PT}" stroke-linecap="round"/>`;
       s += `<circle cx="${ax.X(x0).toFixed(1)}" cy="${ax.Y(y0).toFixed(1)}" r="${(0.95 * PT).toFixed(1)}" fill="${TINTA}"/>`;
     }
+  }
+  for (const it of res) {
     if (it.modo === "dentro" || it.modo === "chamada") {
       s += textoMulti(ax.X(it.lx), ax.Y(it.ly), it.texto.split("\n"), { tam: fonte, anc: "middle", halo: 2.2 * PT, ls: 1.1 });
     } else if (it.num) {
@@ -431,31 +794,34 @@ function desenharRotulos(ax, res, info, fonte = 5.6, topo = 0.335) {
     }
   }
   lista.sort((a, b) => a[0] - b[0]);
-  if (lista.length && info && info.listaAx) {
+  const nSem = res.filter((it) => it.modo === "sem").length;
+  const aviso = nSem ? avisoSem(nSem) : null;
+  if ((lista.length || aviso) && info && info.listaAx) {
+    // mesma conta de posicionarRotulos: a caixa ocupa exatamente o espaço reservado no mapa
     const [fx, fy] = info.listaAx;
     const x = ax.x + fx * ax.w, yTop = ax.y + (1 - fy) * ax.h;
-    const linhas = ["Áreas numeradas", ...lista.map(([, t]) => t)];
-    const fs = fonte * PT, lh = fs * 1.35 * 1.2;
-    const w = Math.max(...linhas.map((l) => larguraTexto(l, fs))) + fs;
-    s += `<rect x="${(x - fs / 2).toFixed(1)}" y="${(yTop - fs / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${(linhas.length * lh + fs / 2).toFixed(1)}" rx="${(fs / 3).toFixed(1)}" fill="#FFFFFF" fill-opacity=".95" stroke="${LINHA}" stroke-width="${0.6 * PT}"/>`;
-    linhas.forEach((l, i) => { s += texto(x, yTop + i * lh, l, { tam: fonte, base: "hanging" }); });
-  } else if (lista.length) {
-    const linhas = lista.map(([, t]) => t);
-    const ncol = linhas.length <= 12 ? 1 : 2;
-    const por = Math.ceil(linhas.length / ncol);
+    const fs = fonte * PT;
+    const arr = arranjoLista([...lista.map(([, t]) => t), ...(aviso ? [aviso] : [])], 0.42 * ax.w, 0.6 * ax.h, fonte);
+    const larg = Math.max(arr.w, larguraTexto("Áreas numeradas", fs)) + fs;
+    const alt = (arr.por + 1) * arr.lh + fs;
+    s += `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${larg.toFixed(1)}" height="${alt.toFixed(1)}" rx="${(fs / 3).toFixed(1)}" fill="#FFFFFF" fill-opacity=".95" stroke="${LINHA}" stroke-width="${0.6 * PT}"/>`;
+    s += texto(x + fs / 2, yTop + fs / 2, "Áreas numeradas", { tam: fonte, base: "hanging" });
+    s += textoLista(arr, x + fs / 2, yTop + fs / 2 + arr.lh);
+  } else if (lista.length || aviso) {
+    // lista ao lado do mapa, abaixo da legenda: colunas e letra se ajustam ao espaço até o rodapé
     const [tx, ty] = fig(0.765, topo);
-    s += texto(tx, ty, "Áreas numeradas", { tam: 6.4, base: "hanging" });
-    // colunas medidas pelo texto mais largo; se não couberem até a borda, a letra diminui
-    let fsl = ncol === 1 ? 5.6 : 4.9;
-    const x0 = fig(0.765, 0)[0], gap = 2.4 * fsl * PT;
-    const largCol = (f) => Array.from({ length: ncol }, (_, c) => Math.max(0, ...linhas.slice(c * por, (c + 1) * por).map((l) => larguraTexto(l, f * PT))));
-    while (fsl > 3.6 && x0 + largCol(fsl).reduce((a, w) => a + w, 0) + gap * (ncol - 1) > FW - 6) fsl -= 0.2;
-    const lh = fsl * PT * 1.35 * 1.2, larguras = largCol(fsl);
-    let cx = x0;
-    for (let c = 0; c < ncol; c++) {
-      const cy = fig(0, topo - 0.025)[1];
-      linhas.slice(c * por, (c + 1) * por).forEach((l, i) => { s += texto(cx, cy + i * lh, l, { tam: fsl, base: "hanging" }); });
-      cx += larguras[c] + gap;
+    const x0 = tx, yLista = fig(0, topo - 0.025)[1], yFim = fig(0, 0.045)[1];
+    let y = ty;
+    if (lista.length) {
+      s += texto(tx, ty, "Áreas numeradas", { tam: 6.4, base: "hanging" });
+      const linhasL = lista.map(([, t]) => t);
+      const arr = arranjoListaLado(linhasL, !!aviso);
+      s += textoLista(arr, x0, yLista);
+      y = yLista + arr.h + 4;
+    }
+    if (aviso) {
+      const arr = arranjoLista([aviso], FW - 6 - x0, 30, 4.9);
+      s += textoLista({ ...arr, linhas: arr.linhas }, x0, y).replaceAll(`fill="${TINTA}"`, `fill="${TINTA_SUAVE}"`);
     }
   }
   return s;
@@ -777,6 +1143,8 @@ export function mapaInterativo(el, cena) {
           s += `<line x1="${A.X(x0).toFixed(1)}" y1="${A.Y(y0).toFixed(1)}" x2="${A.X(x1).toFixed(1)}" y2="${A.Y(y1).toFixed(1)}" stroke="${TINTA}" stroke-width=".8"/>` +
             `<circle cx="${A.X(x0).toFixed(1)}" cy="${A.Y(y0).toFixed(1)}" r="2" fill="${TINTA}"/>`;
         }
+      }
+      for (const it of pos) {
         if (it.modo === "dentro" || it.modo === "chamada") {
           const ls = it.texto.split("\n");
           ls.forEach((l, i) => {
