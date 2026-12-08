@@ -1,0 +1,9 @@
+Teste dos rótulos dos mapas com outros dados (Grande SP, litoral do Nordeste, 120 municípios
+espalhados, 5 capitais, bairros de Recife, Belo Horizonte e Rio de Janeiro).
+
+1) python3 tests/rotulos_cenarios/gerar.py            (grava as planilhas em /tmp/rotulos-cenarios)
+2) cd site && python3 -m http.server 8765               (em outro terminal)
+3) python3 tests/rotulos_cenarios/testar.py nome,valor,numero
+
+Para cada mapa, confere: rótulo sobre rótulo, linhas cruzando ou encostando, linha sobre texto
+ou número, número fora da lista "Áreas numeradas" e lista cortada. Termina com erro se achar algum.
