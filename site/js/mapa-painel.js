@@ -17,6 +17,9 @@ function seletor(nome, legenda, opcoes, atual, rotulo = (v) => v) {
     opcoes.map((v) => `<option value="${esc(v)}"${v === atual ? " selected" : ""}>${esc(rotulo(v))}</option>`).join("") + `</select></label>`;
 }
 
+/** Valor do seletor de rótulos → opção da cena (false, "nome", "valor" ou "numero"). */
+const modoRotulos = (v) => (v === undefined || v === null ? null : v === "nao" ? false : v);
+
 const alerta = (tipo, t) => `<div class="pj-alerta ${tipo}">${t}</div>`;
 
 export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
@@ -81,9 +84,10 @@ export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
     }
     if (rec === "brasil" || valor) {
       const chaveRot = `${E.nivel}:${rec}:${valor}`;
-      if (!E.rotulos.has(chaveRot)) E.rotulos.set(chaveRot, nAreas(rec, valor) <= 15);
-      h += `<label class="pj-check" data-dica="Com muitas áreas pequenas os rótulos se sobrepõem; os valores continuam ao passar o mouse no mapa interativo.">` +
-        `<input type="checkbox" name="rotulos"${E.rotulos.get(chaveRot) ? " checked" : ""}> Mostrar nome e valor dentro das áreas</label>`;
+      if (!E.rotulos.has(chaveRot)) E.rotulos.set(chaveRot, nAreas(rec, valor) <= 15 ? "nome" : "nao");
+      h += `<div style="max-width:420px" data-dica="Rótulos que não cabem perto da área viram um número na lista &quot;Áreas numeradas&quot;. Com muitas áreas pequenas, &quot;Só o valor&quot; ou &quot;Números com lista&quot; ficam mais limpos; no mapa interativo, os valores aparecem ao passar o mouse.">` +
+        seletor("rotulos", "Rótulos nas áreas", ["nao", "nome", "valor", "numero"], E.rotulos.get(chaveRot),
+          (v) => ({ nao: "Sem rótulos", nome: "Nome e valor", valor: "Só o valor", numero: "Números com lista ao lado" })[v]) + `</div>`;
     }
     ctrl.innerHTML = h;
   }
@@ -98,13 +102,17 @@ export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
       if (!E.limites) { saida.innerHTML = alerta("info", "Envie o arquivo de limites dos bairros para gerar este mapa."); return; }
       if (!E.limites.cols.length) { saida.innerHTML = alerta("erro", "O arquivo de limites não tem nenhuma coluna de texto com o nome do bairro."); return; }
     }
+    // as larguras dos rótulos são medidas com a fonte do mapa: espera ela carregar
+    if (typeof document !== "undefined" && document.fonts) {
+      try { await document.fonts.load('400 12px "Instrument Sans"'); } catch (_) { /* segue com a fonte reserva */ }
+    }
     saida.innerHTML = `<div class="pj-carregando">Desenhando o mapa… (a malha do IBGE é baixada só na primeira vez)</div>`;
     let r;
     try {
       r = await prepararCena(metrics, {
         nivel: E.nivel, indicador: E.indicador, modoClasses: E.classes,
         limites: E.nivel === "bairro" && E.fonteBairros === "arquivo" ? E.limites : null, colNome: E.colNome,
-        mostrarRotulos: E.rotulos.get(`${E.nivel}:${rec}:${valor}`) ?? null,
+        mostrarRotulos: modoRotulos(E.rotulos.get(`${E.nivel}:${rec}:${valor}`)),
         recorte: rec, recorteValor: valor, estilo: E.nivel === "municipio" ? E.estilo : "areas",
       });
     } catch (e) {
@@ -166,7 +174,7 @@ export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
     else if (t.name === "recorte") E.recorte[E.nivel] = t.value;
     else if (t.name === "valor") E.valor[`${E.nivel}:${rec}`] = t.value;
     else if (t.name === "colNome") E.colNome = t.value;
-    else if (t.name === "rotulos") E.rotulos.set(`${E.nivel}:${rec}:${E.valor[`${E.nivel}:${rec}`] ?? null}`, t.checked);
+    else if (t.name === "rotulos") E.rotulos.set(`${E.nivel}:${rec}:${E.valor[`${E.nivel}:${rec}`] ?? null}`, t.value);
     else if (t.name === "limites" && t.files[0]) {
       const f = t.files[0];
       try {

@@ -3,7 +3,7 @@
 // mapas.py (o layout da figura reproduz o da figura do matplotlib).
 
 import { esc } from "./util.js";
-import { RAMPA, FONTE_MALHA, SRC_TXT, poligonos, contem, areaGeom, corDe, rotulosClasses, intersectaCaixa } from "./mapa-dados.js";
+import { RAMPA, FONTE_MALHA, SRC_TXT, poligonos, contem, areaGeom, corDe, rotulosClasses, intersectaCaixa, bboxGeom } from "./mapa-dados.js";
 import { larguraTexto } from "./graficos.js";
 
 const TINTA = "#1B2421", TINTA_SUAVE = "#4E5B55", MATA = "#11483D", COBRE = "#9C4A2F";
@@ -202,7 +202,7 @@ function inset(rectFig, ufs, destaque, ext) {
 }
 
 // ---------------------------------------------------------------------------
-// etiquetas sem sobreposição (mesmo algoritmo de mapas._posicionar_rotulos),
+// etiquetas sem sobreposição (mesmo algoritmo de mapas._posicionar_rotulos; folga, halo e limite da chamada iguais),
 // em coordenadas de tela com y para cima, como no matplotlib
 // ---------------------------------------------------------------------------
 const sobrepoe = (a, b, folga = 1.5) => !(a[2] + folga <= b[0] || b[2] + folga <= a[0] || a[3] + folga <= b[1] || b[3] + folga <= a[1]);
@@ -231,10 +231,22 @@ function medidaTexto(txt, fonte) {
   const fs = fonte * PT;
   const w = Math.max(...ls.map((l) => larguraTexto(l, fs)));
   const h = fs * 1.17 + (ls.length - 1) * fs * 1.1 * 1.2;
-  return [w + 3, h + 2];
+  // o halo branco (2,2 pt) aumenta o espaço que o texto ocupa de fato
+  const halo = 2.2 * PT;
+  return [w + 3 + halo, h + 2 + halo];
 }
 
-function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
+// folga mínima entre dois rótulos (px a 150 dpi): rótulos colados parecem um bloco só
+const FOLGA_ROTULOS = 6;
+// linha de chamada no máximo deste tamanho (fração do mapa); acima disso a área vira número
+const CHAMADA_MAX = 0.11;
+
+function textoRotulo(it, pontos, modo) {
+  if (modo === "valor") return `${br(it.valor)}%`;
+  return pontos ? `${it.nome} (${br(it.valor)}%)` : `${it.nome}\n${br(it.valor)}%`;
+}
+
+function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6, modo = "nome") {
   // tela com y para cima: (px, FH - py)
   const T = (x, y) => [ax.X(x), FH - ax.Y(y)];
   const inv = (px, py) => ax.inv(px, FH - py);
@@ -248,12 +260,30 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
   const obstAnc = anc.map(([x, y], i) => [x - raio[i], y - raio[i], x + raio[i], y + raio[i]]);
   const cx0 = anc.reduce((a, p) => a + p[0], 0) / Math.max(anc.length, 1);
   const cy0 = anc.reduce((a, p) => a + p[1], 0) / Math.max(anc.length, 1);
+  // caixa das outras áreas em coordenadas do mapa, para não pôr rótulo de fora em cima delas
+  const bbs = itens.map((it) => it.bbox || (it.geom ? bboxGeom(it.geom) : null));
+  const sobreOutraArea = (c, i) => {
+    if (pontos) return false;
+    const [ax0, ay0] = inv(c[0], c[3]), [ax1, ay1] = inv(c[2], c[1]);
+    const caixaGeo = [Math.min(ax0, ax1), Math.min(ay0, ay1), Math.max(ax0, ax1), Math.max(ay0, ay1)];
+    const viz = itens.filter((it, j) => j !== i && it.geom && bbs[j] && intersectaCaixa(bbs[j], caixaGeo));
+    if (!viz.length) return false;
+    for (const fx of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const fy of [0, 0.5, 1]) {
+        const [gx, gy] = inv(c[0] + fx * (c[2] - c[0]), c[1] + fy * (c[3] - c[1]));
+        if (viz.some((it) => contem(it.geom, gx, gy))) return true;
+      }
+    }
+    return false;
+  };
   const livre = (c, i, linhaDe = null) => {
     if (c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) return false;
-    if ([...fixos, ...caixas].some((o) => sobrepoe(c, o))) return false;
+    if (fixos.some((o) => sobrepoe(c, o))) return false;
+    if (caixas.some((o) => sobrepoe(c, o, FOLGA_ROTULOS))) return false;
     if (obstAnc.some((o, j) => j !== i && sobrepoe(c, o, 0.5))) return false;
     if (linhas.some(([a, b]) => linhaCruza(a, b, c))) return false;
     if (linhaDe) {
+      if (sobreOutraArea(c, i)) return false;
       const p1 = bordaCaixa(linhaDe, c);
       if (caixas.some((o) => linhaCruza(linhaDe, p1, o))) return false;
       if (linhas.some(([a, b]) => segsCruzam(linhaDe, p1, a, b))) return false;
@@ -267,12 +297,14 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
   for (const i of ordem) {
     const it = res[i];
     const [axx, ayy] = anc[i];
-    const txt = pontos ? `${it.nome} (${br(it.valor)}%)` : `${it.nome}\n${br(it.valor)}%`;
+    const txt = textoRotulo(it, pontos, modo);
     const [w, h] = medidaTexto(txt, fonte);
     it.texto = txt;
     let feito = false;
     let cands;
-    if (pontos) {
+    if (modo === "numero") {
+      cands = [];
+    } else if (pontos) {
       const r = raio[i];
       cands = [[axx + r + 3 + w / 2, ayy], [axx - r - 3 - w / 2, ayy], [axx, ayy + r + 2 + h / 2], [axx, ayy - r - 2 - h / 2]];
     } else {
@@ -286,11 +318,11 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
       }
       if (livre(c, i)) { it.modo = "dentro"; it.caixa = c; feito = true; break; }
     }
-    if (!feito) {
+    if (!feito && modo !== "numero") {
       const ox = axx - cx0, oy = ayy - cy0;
       const angFora = Math.abs(ox) + Math.abs(oy) > 1 ? Math.atan2(oy, ox) : Math.PI / 2;
       const base = Math.max(h * 1.1, 12) + raio[i];
-      const dMax = 0.2 * Math.max(W, H) + raio[i];
+      const dMax = CHAMADA_MAX * Math.max(W, H) + raio[i];
       const angs = Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).sort((a, b) => angDiff(a, angFora) - angDiff(b, angFora));
       for (const mult of [1.0, 1.6, 2.3, 3.2, 4.3, 5.6, 7.2]) {
         if (base * mult > dMax) break;
@@ -316,7 +348,9 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
     } else { it.modo = "numero"; numerados.push(i); }
   }
   // numeração em ordem de leitura (de cima para baixo, da esquerda para a direita)
-  const lado = (fonte * DPI / 72) * 1.25 + 2;
+  // lado da caixa do número = diâmetro do círculo desenhado (ver desenharRotulos) + o contorno
+  const rNum = ((fonte - 0.6) * PT) * 0.75 + 0.2 * (fonte - 0.6) * PT;
+  const lado = 2 * rNum + 2;
   const pyRoundInt = (v) => { const f = Math.floor(v), d = v - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 ? f + 1 : f); };
   numerados.sort((a, b) => (-pyRoundInt(anc[a][1] / 20)) - (-pyRoundInt(anc[b][1] / 20)) || anc[a][0] - anc[b][0]);
   numerados.forEach((i, idx) => {
@@ -327,12 +361,24 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
     const angFora = Math.abs(ox) + Math.abs(oy) > 1 ? Math.atan2(oy, ox) : Math.PI / 2;
     const angs = Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).sort((a, b) => angDiff(a, angFora) - angDiff(b, angFora));
     let achado = null;
-    for (const d of [0, 1.3, 2.0, 2.8, 3.8, 5.0]) {
+    for (const d of [0, 1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8]) {
       for (const a of d === 0 ? [0] : angs) {
         const ccx = axx + Math.cos(a) * (d * lado + (d ? raio[i] : 0));
         const ccy = ayy + Math.sin(a) * (d * lado + (d ? raio[i] : 0));
         const c = [ccx - lado / 2, ccy - lado / 2, ccx + lado / 2, ccy + lado / 2];
         if (livre(c, i, d === 0 ? null : [axx, ayy])) { achado = [c, d]; break; }
+      }
+      if (achado) break;
+    }
+    // sem lugar perfeito: aceita cruzar linhas, mas nunca encostar em outro rótulo ou número
+    const semEncostar = (c) => !(c[0] < lim[0] || c[1] < lim[1] || c[2] > lim[2] || c[3] > lim[3]) &&
+      !fixos.some((o) => sobrepoe(c, o)) && !caixas.some((o) => sobrepoe(c, o, FOLGA_ROTULOS / 2));
+    for (const d of achado ? [] : [1.0, 1.5, 2.1, 2.8, 3.6, 4.6, 5.8, 7.2]) {
+      for (const a of angs) {
+        const ccx = axx + Math.cos(a) * (d * lado + raio[i]);
+        const ccy = ayy + Math.sin(a) * (d * lado + raio[i]);
+        const c = [ccx - lado / 2, ccy - lado / 2, ccx + lado / 2, ccy + lado / 2];
+        if (semEncostar(c)) { achado = [c, d]; break; }
       }
       if (achado) break;
     }
@@ -350,7 +396,7 @@ function posicionarRotulos(ax, itens, raioPx, pontos, fonte = 5.6) {
   const info = { listaAx: null };
   if (numerados.length && pontos) {
     const nLinhas = numerados.length + 1;
-    const larg = Math.max(...numerados.map((i) => medidaTexto(`${res[i].nome} (${br(res[i].valor)}%)`, fonte)[0])) + 14;
+    const larg = Math.max(...numerados.map((i) => medidaTexto(`${res[i].num}  ${res[i].nome} (${br(res[i].valor)}%)`, fonte)[0])) + 14;
     const alt = nLinhas * (fonte * DPI / 72) * 1.45 + 8;
     const cantos = [
       [axb.x0 + 6, axb.y1 - 6 - alt, axb.x0 + 6 + larg, axb.y1 - 6],
@@ -399,10 +445,17 @@ function desenharRotulos(ax, res, info, fonte = 5.6, topo = 0.335) {
     const por = Math.ceil(linhas.length / ncol);
     const [tx, ty] = fig(0.765, topo);
     s += texto(tx, ty, "Áreas numeradas", { tam: 6.4, base: "hanging" });
-    const fsl = ncol === 1 ? 5.6 : 4.9, lh = fsl * PT * 1.35 * 1.2;
+    // colunas medidas pelo texto mais largo; se não couberem até a borda, a letra diminui
+    let fsl = ncol === 1 ? 5.6 : 4.9;
+    const x0 = fig(0.765, 0)[0], gap = 2.4 * fsl * PT;
+    const largCol = (f) => Array.from({ length: ncol }, (_, c) => Math.max(0, ...linhas.slice(c * por, (c + 1) * por).map((l) => larguraTexto(l, f * PT))));
+    while (fsl > 3.6 && x0 + largCol(fsl).reduce((a, w) => a + w, 0) + gap * (ncol - 1) > FW - 6) fsl -= 0.2;
+    const lh = fsl * PT * 1.35 * 1.2, larguras = largCol(fsl);
+    let cx = x0;
     for (let c = 0; c < ncol; c++) {
-      const [cx, cy] = fig(0.765 + c * 0.115, topo - 0.025);
+      const cy = fig(0, topo - 0.025)[1];
       linhas.slice(c * por, (c + 1) * por).forEach((l, i) => { s += texto(cx, cy + i * lh, l, { tam: fsl, base: "hanging" }); });
+      cx += larguras[c] + gap;
     }
   }
   return s;
@@ -456,10 +509,11 @@ export function figuraEstatica(cena) {
   if (cena.recorte !== "brasil") s += inset([0.765, 0.6, 0.2, 0.3], cena.ufsGdf, new Set(cena.ufsDestaque), ext);
   cena.rotulosPos = null;
   if (cena.rotulos && areas.length) {
-    const itens = areas.map((f) => ({ nome: f.props.nome, valor: f.props[valorCol], x: f.ponto[0], y: f.ponto[1], geom: f.geom,
+    const itens = areas.map((f) => ({ nome: f.props.nome, valor: f.props[valorCol], x: f.ponto[0], y: f.ponto[1], geom: f.geom, bbox: f.bbox,
       prioridade: pontos ? f.props.n_pacientes : areaGeom(f.geom) }));
     const raio = pontos ? areas.map((f) => (Math.sqrt(tam(f.props.n_pacientes, nmax)) / 2) * PT) : null;
-    const { res, info } = posicionarRotulos(ax, itens, raio, pontos);
+    const modo = cena.rotulos === true ? "nome" : cena.rotulos;
+    const { res, info } = posicionarRotulos(ax, itens, raio, pontos, 5.6, modo);
     s += desenharRotulos(ax, res, info);
     cena.rotulosPos = res;
   }
