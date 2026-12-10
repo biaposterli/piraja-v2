@@ -311,8 +311,10 @@ function secaoDominio(cont, titulo, espDf, nBase, nPos, prev, ic, nPat, prevPat,
 
 // ---------------------------------------------------------------- documento
 // ---------------------------------------------------------------- faixa etária
-function secaoIdade(c, m, idade) {
+function secaoIdade(c, m, idade, comPrev = true, comEsp = true) {
   const r = analisarIdade(m, idade.idades, idade.cortes);
+  if (!comPrev) c.push(h2("Espécies por faixa etária"));
+  if (comPrev) {
   c.push(h2("Prevalência por faixa etária"));
   c.push(P(`Mesmos denominadores do relatório (pacientes com resultado conclusivo em cada tipo de amostra), com fezes e lâmina separadas. ` +
     `Faixas: ${r.faixas.map((f) => f.rotulo).join(", ")}.` +
@@ -340,8 +342,9 @@ function secaoIdade(c, m, idade) {
     }
     c.push(esp(2));
   }
+  }
   const espc = r.especies.filter((e) => e.valores.some((v) => v));
-  if (espc.length && r.fezes.linhas.length > 1) {
+  if (comEsp && espc.length && r.fezes.linhas.length > 1) {
     c.push(h3("Espécies por faixa etária (fezes, %)"));
     c.push(P("Prevalência de cada espécie em cada faixa; o sombreado marca, em cada linha, as faixas em que a espécie foi mais frequente.", "small"), esp(1));
     const nF = r.fezes.linhas.length;
@@ -355,7 +358,7 @@ function secaoIdade(c, m, idade) {
 }
 
 export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vig = null } = {}) {
-  // seções escolhidas na aba Exportar (sem opções = tudo, como antes)
+  // seções das análises escolhidas (analises.js); sem opções = tudo
   const inc = (id) => !opcoes || opcoes.secoes[id] !== false;
   const bairroMin = opcoes ? Math.max(1, opcoes.bairroMin || 1) : 1;
   const { pdfMake, vfs } = await prepararPdfMake();
@@ -467,7 +470,7 @@ export async function gerarPdf(m, { mapa = null, idade = null, opcoes = null, vi
     }
   }
 
-  if (idade && inc("idade")) secaoIdade(c, m, idade);
+  if (idade && (inc("idade") || inc("idade_especies"))) secaoIdade(c, m, idade, inc("idade"), inc("idade_especies"));
 
   // todos os parasitos
   if (inc("todos")) {

@@ -563,3 +563,21 @@ a.pj-btn.sec { text-decoration: none; }
 }
 .pj-sens-graficos { margin-bottom: 6px; }
 .pj-abas-barra .pj-aba { padding: 10px 11px; gap: 7px; }
+
+/* ---- análises do relatório (Básico, Médio, Avançado, manual) */
+.pj-analises { border: 1px solid var(--linha); border-radius: 12px; padding: 14px 18px 12px; margin: 14px 0 18px; background: #FBF9F4; }
+.pj-analises > legend { font-family: var(--serif); font-weight: 600; font-size: 17px; color: var(--mata); padding: 0 6px; }
+.pj-analises > .pj-legenda { margin: 0 0 10px; }
+.pj-modos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.pj-modo { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.pj-modo:has(input:checked) { border-color: var(--mata); box-shadow: inset 0 0 0 1px var(--mata); background: var(--folha-tinta); }
+.pj-modo input { margin-top: 4px; accent-color: var(--mata); }
+.pj-modo b { display: block; color: var(--mata); }
+.pj-modo small { display: block; font-size: 12.5px; color: var(--tinta-clara); line-height: 1.4; }
+.pj-analises-lista { margin-top: 10px; }
+.pj-analises-lista summary { cursor: pointer; font-size: 14px; color: var(--mata); font-weight: 600; }
+.pj-analises-lista .pj-check { margin: 4px 0; font-size: 14px; }
+.pj-nivel { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--cobre); margin-left: 4px; }
+.pj-check.indisp { opacity: .55; }
+.pj-indisp { font-size: 12.5px; color: var(--tinta-clara); }
+.pj-rel-modo { margin: 2px 0 8px; }
