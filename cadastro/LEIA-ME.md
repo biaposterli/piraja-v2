@@ -40,6 +40,8 @@ acesso. Sem internet, o acesso fica guardado no aparelho e é enviado quando a r
 - Os e-mails com o código saem da conta Google de quem instalou o script, com o nome "Pirajá".
 - Limite gratuito: 100 e-mails por dia numa conta Gmail comum (1.500 numa conta Google Workspace).
   Quem já entrou não precisa de código de novo no mesmo aparelho.
+- Se o script foi criado fora de uma planilha (em script.google.com), a função **configurar**
+  cria a planilha "Pirajá · cadastros" no seu Drive e mostra o endereço no registro de execução.
 - Ao mudar o `Codigo.gs`, use **Implantar → Gerenciar implantações → editar (lápis) → Versão: Nova versão**.
   Assim o endereço continua o mesmo.
 - A planilha tem dados pessoais (LGPD): não compartilhe com quem não é da equipe. Para apagar

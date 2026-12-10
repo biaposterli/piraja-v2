@@ -67,5 +67,14 @@ ok(!r.ok && /limite diário/.test(r.erro), "avisa quando a cota de e-mails acaba
 ok(!A.post({ acao: "xyz" }).ok && !A.post({}).ok, "ação desconhecida");
 ok(JSON.parse(A.ctx.doPost({ postData: { contents: "{" } }).texto).ok === false, "JSON inválido");
 
+// script criado fora da planilha (sem configurar): cria a planilha e as abas sozinho
+const S = ambiente({ solto: true });
+r = S.post({ acao: "codigo", email: "teste@exemplo.com" });
+ok(r.ok && r.novo === true && S.abas.has("Pessoas"), "script solto: cria a planilha e responde");
+// abas apagadas depois de configurado: recria
+const R = ambiente();
+R.abas.delete("Pessoas");
+ok(R.post({ acao: "codigo", email: "teste@exemplo.com" }).ok && R.abas.has("Pessoas"), "aba Pessoas apagada é recriada");
+
 if (falhas) { console.log(`${falhas} FALHA(S)`); process.exit(1); }
 console.log("TODAS AS VERIFICAÇÕES DO CADASTRO (APPS SCRIPT) PASSARAM");

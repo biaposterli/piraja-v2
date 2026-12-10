@@ -31,6 +31,7 @@ function planilhaSimulada() {
     return new Proxy(sh, { get: (o, k) => (k in o ? o[k] : () => enfeite()) });
   };
   const ss = {
+    getId: () => "PLANILHA-TESTE", getUrl: () => "https://docs.google.com/spreadsheets/d/PLANILHA-TESTE",
     getSheetByName: (n) => abas.get(n) || null,
     insertSheet: (n) => { const s = novaAba(n); abas.set(n, s); return s; },
     setActiveSheet: () => {},
@@ -38,14 +39,16 @@ function planilhaSimulada() {
   return { ss, abas };
 }
 
-export function ambiente() {
+export function ambiente({ solto = false } = {}) {
   const { ss, abas } = planilhaSimulada();
+  const props = new Map();
   const cache = new Map();
   const emails = [];
   let cota = 100;
   const ctx = {
     console,
-    SpreadsheetApp: { getActive: () => ss },
+    SpreadsheetApp: { getActive: () => (solto ? null : ss), openById: (id) => (id === ss.getId() ? ss : null), create: () => ss },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     MailApp: { getRemainingDailyQuota: () => cota, sendEmail: (m) => { cota--; emails.push(m); } },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
@@ -59,7 +62,7 @@ export function ambiente() {
   };
   vm.createContext(ctx);
   vm.runInContext(readFileSync(new URL("../cadastro/Codigo.gs", import.meta.url), "utf8"), ctx);
-  ctx.configurar();
+  if (!solto) ctx.configurar();
   const post = (d) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(d) } }).texto);
   const codigoDe = (email) => emails.filter((m) => m.to === email).at(-1).subject.match(/(\d{6})/)[1];
   return { ctx, abas, emails, post, codigoDe, cache, zerarCota: () => { cota = 0; } };

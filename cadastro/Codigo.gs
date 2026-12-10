@@ -55,7 +55,7 @@ function doPost(e) {
     return resposta(f(d));
   } catch (err) {
     console.error(err);
-    return resposta({ ok: false, erro: "Erro no servidor. Tente de novo em alguns minutos." });
+    return resposta({ ok: false, erro: "Erro no servidor (" + String(err && err.message || err).slice(0, 160) + "). Tente de novo em alguns minutos." });
   }
 }
 
@@ -185,9 +185,19 @@ function hash(s) {
   return b.map(function (x) { return ("0" + (x & 0xff).toString(16)).slice(-2); }).join("");
 }
 
+/** A planilha dos cadastros: a que abriu o script ou a guardada por configurar(). */
+function planilha() {
+  var id = PropertiesService.getScriptProperties().getProperty("PLANILHA_ID");
+  if (id) return SpreadsheetApp.openById(id);
+  var ss = SpreadsheetApp.getActive();
+  if (ss) return ss;
+  configurar(); // script criado fora de uma planilha: cria uma no Drive
+  return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("PLANILHA_ID"));
+}
+
 function aba(nome) {
-  var sh = SpreadsheetApp.getActive().getSheetByName(nome);
-  if (!sh) throw new Error("Aba " + nome + " não existe. Rode configurar().");
+  var sh = planilha().getSheetByName(nome);
+  if (!sh) { configurar(); sh = planilha().getSheetByName(nome); } // cria as abas que faltam
   return sh;
 }
 
@@ -223,7 +233,11 @@ function comTrava(f) {
 
 // ------------------------------------------------------------------ instalação (rodar uma vez)
 function configurar() {
-  var ss = SpreadsheetApp.getActive();
+  var props = PropertiesService.getScriptProperties();
+  var ss = props.getProperty("PLANILHA_ID") ? SpreadsheetApp.openById(props.getProperty("PLANILHA_ID")) : SpreadsheetApp.getActive();
+  // script criado fora de uma planilha: cria uma planilha nova no Drive
+  if (!ss) { ss = SpreadsheetApp.create("Pirajá · cadastros"); console.log("Planilha criada: " + ss.getUrl()); }
+  props.setProperty("PLANILHA_ID", ss.getId());
   var criar = function (nome, colunas, larguras) {
     var sh = ss.getSheetByName(nome) || ss.insertSheet(nome);
     if (sh.getLastRow() === 0) sh.appendRow(colunas);
@@ -259,7 +273,8 @@ function configurar() {
   r.getRange("G8").setValue("Acessos por área").setFontWeight("bold").setFontColor("#9C4A2F");
   r.getRange("G9").setFormula('=IFERROR(QUERY(Acessos!A2:C,"select C, count(B) where B is not null group by C order by count(B) desc label count(B) \'Acessos\'",0),"—")');
   r.setColumnWidth(1, 300); r.setColumnWidth(4, 300); r.setColumnWidth(7, 160);
-  ss.setActiveSheet(r);
+  try { ss.setActiveSheet(r); } catch (e) { /* fora do editor */ }
+  console.log("Pronto. Planilha: " + ss.getUrl());
 }
 
 /** Teste rápido do envio de e-mail: rode e confira a sua caixa de entrada. */
