@@ -9,7 +9,7 @@
 //                         atualizada em segundo plano.
 // Ao publicar uma versão com arquivos novos no núcleo, aumente VERSAO.
 
-const VERSAO = "piraja-v2-8";
+const VERSAO = "piraja-v2-9";
 const NUCLEO = `${VERSAO}-nucleo`;
 const EXTRAS = `${VERSAO}-extras`;
 // malhas dos mapas (72 MB): cache SEM versão, para não serem apagadas e baixadas

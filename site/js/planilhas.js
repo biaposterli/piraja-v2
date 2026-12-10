@@ -337,7 +337,7 @@ const LEIA_ME = "Este modelo traz uma coluna para cada método que o Pirajá rec
   "e 'Brasília' como município.\n\n" +
   "Idade (opcional): preencha a coluna idade (em anos, ou com meses: '18 meses', '2 anos e 6 meses') " +
   "para o relatório mostrar a prevalência por faixa etária. As faixas são escolhidas no site (há faixas " +
-  "padrão para creches, faixas de 5 anos e ciclos de vida) ou na aba Config_Idade.\n\n" +
+  "padrão de 2 em 2 anos, grupos quinquenais do IBGE e ciclos de vida) ou na aba Config_Idade.\n\n" +
   "Kato-Katz com contagem de ovos (opcional): escreva os ovos por grama (OPG) entre parênteses depois do " +
   "nome, ex.: 'Ascaris lumbricoides (1200)' ou 'A. lumbricoides (1.200 OPG) + T. trichiura (48)'. O relatório " +
   "classifica a intensidade de cada infecção (leve, moderada, intensa) pelos critérios da OMS.\n\n" +

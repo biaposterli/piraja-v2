@@ -8,7 +8,7 @@
 // A idade de cada paciente é a da primeira coleta com idade preenchida.
 //
 // As faixas são definidas pelos limites inferiores, em anos: [0, 2, 4, 6] vira
-// 0–1, 2–3, 4–5 e 6 anos ou mais. Nada aqui altera as prevalências gerais: é
+// 0 a 1 ano, 2 a 3 anos, 4 a 5 anos e 6 anos ou mais (rótulos no padrão do IBGE). Nada aqui altera as prevalências gerais: é
 // uma leitura a mais, com os mesmos denominadores (pacientes com resultado
 // conclusivo em cada tipo de amostra) e IC 95% de Wilson.
 
@@ -18,12 +18,30 @@ import { wilsonCi, cochranArmitageTrend } from "./engine.js";
 export const SHEET_IDADE = "Config_Idade";
 export const COLUNAS_IDADE = ["idade", "idade_anos", "idade_meses", "data_nascimento", "data_coleta"];
 
+// Conjuntos padrão. "passo" gera os limites até a maior idade da planilha (no máximo
+// 100 anos, o último grupo do Censo); "cortes" são fixos.
 export const PRESETS = [
-  { id: "preescolar", nome: "Pré-escolar (creches e CMEIs)", cortes: [0, 2, 4, 6] },
-  { id: "quinquenal", nome: "Faixas de 5 anos", cortes: [0, 5, 10, 15, 20, 60] },
+  { id: "dois", nome: "De 2 em 2 anos", passo: 2 },
+  { id: "ibge5", nome: "Grupos quinquenais (IBGE)", passo: 5 },
   { id: "ciclos", nome: "Ciclos de vida (ECA e Estatuto da Pessoa Idosa)", cortes: [0, 12, 18, 60],
-    nomes: ["Criança (0–11)", "Adolescente (12–17)", "Adulto (18–59)", "Pessoa idosa (60+)"] },
+    nomes: ["Criança (0 a 11 anos)", "Adolescente (12 a 17 anos)", "Adulto (18 a 59 anos)", "Pessoa idosa (60 anos ou mais)"] },
 ];
+
+/** Limites do conjunto padrão para as idades lidas (info = lerIdades) -> [0, …]. */
+export function cortesDoPreset(p, info = null) {
+  if (p.cortes) return p.cortes;
+  const max = info && info.max !== null && info.max !== undefined ? info.max : 10;
+  // grupos fechados até cobrir a maior idade; o último limite abre "N anos ou mais"
+  const topo = Math.min(100, (Math.floor(max / p.passo) + 1) * p.passo);
+  const c = [];
+  for (let x = 0; x <= topo; x += p.passo) c.push(x);
+  return c;
+}
+
+/** Conjunto padrão que gera exatamente estes limites para as idades lidas, ou undefined. */
+export function presetDosCortes(cortes, info = null) {
+  return cortes ? PRESETS.find((p) => cortesDoPreset(p, info).join() === cortes.join()) : undefined;
+}
 
 // ---------------------------------------------------------------- leitura
 const MES = 1 / 12;
@@ -109,9 +127,10 @@ export function lerIdades(df) {
 }
 
 // ---------------------------------------------------------------- faixas
+/** Até 10 anos, de 2 em 2 anos; acima disso, os grupos quinquenais do IBGE. */
 export function presetAutomatico(info) {
   if (!info || info.max === null) return PRESETS[0];
-  return info.max < 7 ? PRESETS[0] : PRESETS[1];
+  return info.max < 10 ? PRESETS[0] : PRESETS[1];
 }
 
 /** "0, 2, 4, 6" -> [0, 2, 4, 6] (ordenado, sem repetidos) ou null se inválido. */
@@ -134,14 +153,14 @@ export function faixas(cortes, nomes = null) {
     if (nomes && nomes[i]) rotulo = nomes[i];
     else if (fim === Infinity) rotulo = `${fmtAno(ini)} ${sAnos(ini)} ou mais`;
     else if (Number.isInteger(ini) && Number.isInteger(fim)) {
-      rotulo = ini === 0 && fim === 1 ? "Menos de 1 ano" : fim - 1 === ini ? `${ini} ${sAnos(ini)}` : `${ini}–${fim - 1} ${sAnos(fim - 1)}`;
+      rotulo = ini === 0 && fim === 1 ? "Menos de 1 ano" : fim - 1 === ini ? `${ini} ${sAnos(ini)}` : `${ini} a ${fim - 1} ${sAnos(fim - 1)}`;
     } else rotulo = `${fmtAno(ini)} a < ${fmtAno(fim)} anos`;
     return { ini, fim, rotulo };
   });
 }
 
 export function nomesDoPreset(cortes) {
-  const p = PRESETS.find((x) => x.cortes.join() === cortes.join());
+  const p = PRESETS.find((x) => x.cortes && x.cortes.join() === cortes.join());
   return p && p.nomes ? p.nomes : null;
 }
 
@@ -189,7 +208,7 @@ export function analisarIdade(m, idades, cortes) {
 export function abaConfigIdade(cortes) {
   return [["Parâmetro", "Valor", "Observação"],
     ["Faixas etárias (limites inferiores, em anos)", cortes.join(", "),
-      "Ex.: 0, 2, 4, 6 = 0–1, 2–3, 4–5 e 6 anos ou mais. Usado na aba 'Faixa etária' do relatório."]];
+      "Ex.: 0, 2, 4, 6 = 0 a 1 ano, 2 a 3 anos, 4 a 5 anos e 6 anos ou mais. Usado na aba 'Faixa etária' do relatório."]];
 }
 
 /** planilha lida -> cortes ou null */

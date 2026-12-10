@@ -19,7 +19,7 @@ const { lerPlanilha } = await import("../site/js/tabela.js");
 const { prepararPlanilha, estadoInicialConfig, analisar } = await import("../site/js/pipeline.js");
 const { analisarVigilancia, faixaDe, REF_GEO, REF_ESQ, qui2P } = await import("../site/js/vigilancia.js");
 const { parseResultCellRaw } = await import("../site/js/engine.js");
-const { lerIdades, presetAutomatico } = await import("../site/js/idade.js");
+const { lerIdades, presetAutomatico, cortesDoPreset } = await import("../site/js/idade.js");
 const { decimalBR, textoBR, partesNome, literal } = await import("../site/js/util.js");
 const { computeMetrics, novaConfig } = await import("../site/js/engine.js");
 
@@ -66,7 +66,7 @@ const r = analisar(prep.df, estadoInicialConfig(prep.df, prep.cfgPlanilha));
 const m = r.metrics;
 ok(perto(m.prev_fecal, 55.7, 0.05), `prevalência fecal inalterada (${m.prev_fecal})`);
 const idades = lerIdades(prep.df);
-const v = analisarVigilancia(m, prep.df, { idades, cortes: presetAutomatico(idades).cortes });
+const v = analisarVigilancia(m, prep.df, { idades, cortes: cortesDoPreset(presetAutomatico(idades), idades) });
 
 const geo = v.grupos.find((g) => g.id === "geo");
 ok(geo && geo.k === 128 && geo.n === 1177, "geo-helmintos 128/1177");
