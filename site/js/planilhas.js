@@ -2,6 +2,7 @@
 // configuração da análise, planilha com a configuração anexada e relatório.
 // O acabamento visual segue estilo_planilha.py (identidade Pirajá).
 
+import { abaExcelEntra } from "./analises.js";
 import { METHOD_CATALOG, PARASITE_MAP, PATOGENICOS, COMENSAIS, CATEGORIAS_VALIDAS } from "./engine.js";
 import { AMOSTRAS_VALIDAS, CONFIG_SHEETS, abasConfig, abasConfigModelo } from "./config.js";
 import { SHEET_IDADE, abaConfigIdade, analisarIdade } from "./idade.js";
@@ -729,11 +730,12 @@ export function abasVigilancia(v) {
 }
 const round1 = (x) => Math.round(x * 10) / 10;
 
-export async function relatorioExcel(m, cfgEstado, idade = null, vig = null) {
+/** ativas: Set das análises escolhidas (analises.js); null = todas as abas. */
+export async function relatorioExcel(m, cfgEstado, idade = null, vig = null, ativas = null) {
   const ExcelJS = await carregarExcelJS();
   const wb = new ExcelJS.Workbook();
   wb.creator = "Pirajá";
-  const abas = [...abasRelatorio(m, cfgEstado, idade), ...abasVigilancia(vig)];
+  const abas = [...abasRelatorio(m, cfgEstado, idade), ...abasVigilancia(vig)].filter(([nome]) => abaExcelEntra(nome, ativas));
   const wsCapa = wb.addWorksheet("Capa");
   for (const [nome, mat] of abas) {
     const ws = wb.addWorksheet(nome);

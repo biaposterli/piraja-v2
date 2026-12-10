@@ -4,7 +4,8 @@
 import { esc, sortedStr, normText, textoBR, literal } from "./util.js";
 import { TODAS, criteriosAtivos, coletasDuplicadas, coletasNaoReconhecidas, REQUIRED_COLUMNS, CATEGORIAS_VALIDAS, categoriaDe } from "./engine.js";
 import { sugerirEspecie, ehEspeciePadrao } from "./sugestoes.js";
-import { SECOES_PDF, RESUMIDO, salvarOpcoesPdf } from "./opcoes-pdf.js";
+import { lerOpcoesPdf, salvarOpcoesPdf } from "./opcoes-pdf.js";
+import { ANALISES, MODOS, analisesAtivas, trocarModo, marcarAnalise, lerEscolha, salvarEscolha, secoesPdf } from "./analises.js";
 import { COLUNAS_IDADE, PRESETS, lerIdades, presetAutomatico, cortesDoPreset, presetDosCortes, lerCortes, lerConfigIdade, faixas, nomesDoPreset } from "./idade.js";
 import { AMOSTRAS_VALIDAS, atualizarContagens, construirConfig } from "./config.js";
 import { lerPlanilha } from "./tabela.js";
@@ -31,6 +32,7 @@ const S = {
   mapa: null, // { titulo, png (Uint8Array), largura, altura } quando o mapa foi gerado
   abaCfg: "cfg-par",
   abaRel: "rel-geral",
+  analises: lerEscolha(), // { modo, marcadas } — o que o relatório, o PDF e o Excel mostram
 };
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -279,6 +281,7 @@ async function instalar() {
 // ===================================================================== início
 function iniciar() {
   $("#hero").insertAdjacentHTML("beforeend", I.microscopio());
+  $("#escolha-analises").innerHTML = painelAnalises();
   $("#etapas").innerHTML = I.ETAPAS.map(([k, t, d, fn]) =>
     `<div class="pj-etapa">${fn()}<div class="k">${esc(k)}</div><div class="t">${esc(t)}</div><p>${esc(d)}</p></div>`).join("");
   for (const el of document.querySelectorAll("[data-icone]")) {
@@ -460,10 +463,12 @@ async function aoClicar(e) {
     });
   } else if (acao === "trocar-arquivo") { ir("planilha"); $("#arquivo").click(); }
   else if (acao === "aplicar") aplicarConfig();
-  else if (acao === "pdf-sel") {
-    const sel = el.dataset.sel;
-    for (const cb of document.querySelectorAll("[data-pdf]")) cb.checked = sel === "tudo" || (sel === "resumido" && RESUMIDO.has(cb.dataset.pdf));
-    salvarOpcoesPdf(opcoesPdfDoDom());
+  else if (acao === "ir-analises") {
+    if (!S.df) { ir("planilha"); return; }
+    S.abaCfg = "cfg-ana";
+    ir("configurar");
+    const b = document.querySelector('#passo-3 .pj-aba[data-aba="cfg-ana"]');
+    if (b) trocarAba(b);
   } else if (acao === "usar-sugestao" || acao === "usar-todas-sugestoes") {
     lerRascunhoDoDom();
     const idx = acao === "usar-sugestao" ? [Number(el.dataset.i)] : S.rascunho.par.map((_, i) => i);
@@ -494,13 +499,13 @@ async function aoClicar(e) {
   } else if (acao === "baixar-excel") {
     await comBotao(el, async () => {
       const { relatorioExcel } = await import("./planilhas.js");
-      baixar(await relatorioExcel(S.resultado.metrics, S.cfg, idadeRel(), S.vig), "Relatorio_Analise_Epidemiologica.xlsx", XLSX_MIME);
+      baixar(await relatorioExcel(S.resultado.metrics, S.cfg, idadeRel(), S.vig, analisesAtivas(S.analises)), "Relatorio_Analise_Epidemiologica.xlsx", XLSX_MIME);
     });
   } else if (acao === "baixar-pdf") {
     await comBotao(el, async () => {
       const { gerarPdf } = await import("./pdf.js");
       const opcoes = opcoesPdfDoDom();
-      if (!Object.values(opcoes.secoes).some(Boolean)) toast("Nenhuma seção marcada: o PDF terá só o resumo e a nota metodológica.");
+      if (!Object.values(opcoes.secoes).some(Boolean)) toast("Nenhuma análise marcada: o PDF terá só o resumo e a nota metodológica.");
       baixar(await gerarPdf(S.resultado.metrics, { mapa: S.mapa, idade: idadeRel(), opcoes, vig: S.vig }), "Relatorio_Analise_Epidemiologica.pdf", "application/pdf");
     });
   }
@@ -512,11 +517,11 @@ function fecharMenu() {
   if (btn) { btn.setAttribute("aria-expanded", "false"); btn.textContent = "☰ Menu"; }
 }
 
-/** Seções marcadas na aba Exportar (as que não aparecem ali ficam como estavam). */
+/** Seções do PDF (as das análises escolhidas) e o mínimo de pacientes por bairro da aba Exportar. */
 function opcoesPdfDoDom() {
-  const secoes = Object.fromEntries(SECOES_PDF.map((s) => [s.id, true]));
-  for (const cb of document.querySelectorAll("[data-pdf]")) secoes[cb.dataset.pdf] = cb.checked;
-  const b = Number(document.querySelector("[data-pdf-bairro]")?.value);
+  const secoes = secoesPdf(analisesAtivas(S.analises));
+  const campo = document.querySelector("[data-pdf-bairro]");
+  const b = campo ? Number(campo.value) : lerOpcoesPdf().bairroMin;
   return { secoes, bairroMin: Number.isFinite(b) && b >= 1 ? Math.trunc(b) : 1 };
 }
 
@@ -527,7 +532,9 @@ function aoMudar(e) {
     if (b) { trocarAba(b); $("#relatorio")?.scrollIntoView({ block: "start" }); }
     return;
   }
-  if (t.matches("[data-pdf], [data-pdf-bairro]")) { salvarOpcoesPdf(opcoesPdfDoDom()); return; }
+  if (t.matches("[data-pdf-bairro]")) { salvarOpcoesPdf(opcoesPdfDoDom()); return; }
+  if (t.matches("[data-analise-modo]")) { mudarAnalises(trocarModo(S.analises, t.value)); return; }
+  if (t.matches("[data-analise]")) { mudarAnalises(marcarAnalise(S.analises, t.dataset.analise, t.checked)); return; }
   if (t.dataset.campo === "idade_preset" || t.dataset.campo === "idade_cortes") {
     lerRascunhoDoDom();
     if (t.dataset.campo === "idade_preset" && t.value) S.rascunho.idade.texto = cortesDoPreset(PRESETS.find((p) => p.id === t.value), S.idades).join(", ");
@@ -710,6 +717,7 @@ function renderConfig() {
   const abas = [["cfg-par", "Parasitos", I.icones.parasito()], ["cfg-met", "Métodos", I.icones.microscopio()],
     ["cfg-amo", "Amostras", I.icones.pote()], ["cfg-cri", "Critérios de inclusão", I.icones.criterios()]];
   if (R.idade) abas.push(["cfg-ida", "Faixa etária", I.icones.paciente()]);
+  abas.push(["cfg-ana", "Análises do relatório", I.icones.visao()]);
   h += `<div class="pj-abas" role="tablist" data-grupo="cfg">` + abas.map(([id, t, ic]) =>
     `<button class="pj-aba" type="button" role="tab" aria-selected="${S.abaCfg === id}" data-aba="${id}">${ic}${t}</button>`).join("") + `</div>`;
 
@@ -747,6 +755,7 @@ function renderConfig() {
     `<div class="pj-legenda">Exemplo: para considerar só quem entregou e teve analisadas <b>todas</b> as amostras, escolha <i>Todas as coletas</i> para fezes (e lâmina, se for o caso) e marque as duas opções. A quantidade de coletas segue a aba <b>Amostras</b>.</div></div>`;
 
   if (R.idade) h += painelIdade(R);
+  h += `<div data-painel="cfg-ana" data-grupo="cfg"${S.abaCfg === "cfg-ana" ? "" : " hidden"}>` + painelAnalises() + `</div>`;
   h += `<div class="pj-pendente"><button class="pj-btn" type="button" data-acao="aplicar">Aplicar configuração e atualizar relatório</button>` +
     `<span class="marcador" id="cfg-pendente"${S.pendente ? "" : " hidden"}>Há alterações ainda não aplicadas · ` +
     `<a href="#" data-acao="descartar">descartar</a></span></div>`;
@@ -832,6 +841,49 @@ function aplicarConfig() {
 const idadeRel = () => (S.idades && S.cfg.idade ? { idades: S.idades, cortes: S.cfg.idade.cortes } : null);
 
 // ===================================================================== passo 04 — relatório
+// ===================================================================== análises do relatório
+/** O que esta planilha permite (null = ainda sem planilha: tudo aparece). */
+function analisesPossiveis() {
+  if (!S.resultado || !S.resultado.metrics) return null;
+  const m = S.resultado.metrics, v = S.vig;
+  return { idade: Boolean(idadeRel()), territorio: Boolean(m.tem_territorio),
+    intensidade: Boolean(v && v.intensidade && v.intensidade.celulasComOpg), metodos_alvo: Boolean(v && v.metodos), fatores: Boolean(v && v.fatores) };
+}
+
+/** Quadro "O que mostrar no relatório": modos prontos e lista manual. */
+function painelAnalises() {
+  const E = S.analises, ativas = analisesAtivas(E), pode = analisesPossiveis();
+  const nome = `analises-modo-${Math.random().toString(36).slice(2, 7)}`;
+  let h = `<fieldset class="pj-analises"><legend>O que mostrar no relatório</legend>` +
+    `<p class="pj-legenda">Vale para a tela, o PDF e o Excel. O resumo executivo sai sempre. Dá para mudar depois, no passo Configurar.</p><div class="pj-modos">` +
+    MODOS.map((md) => `<label class="pj-modo"><input type="radio" name="${nome}" value="${md.id}" data-analise-modo${E.modo === md.id ? " checked" : ""}>` +
+      `<span><b>${esc(md.nome)}</b><small>${esc(md.desc)}</small></span></label>`).join("") + `</div>`;
+  const grupos = [...new Set(ANALISES.map((a) => a.grupo))];
+  const item = (a) => {
+    const indisp = pode && a.requer && !pode[a.requer];
+    const nivel = ["", "Básico", "Médio", "Avançado"][a.nivel];
+    return `<label class="pj-check${indisp ? " indisp" : ""}"><input type="checkbox" data-analise="${a.id}"${ativas.has(a.id) ? " checked" : ""}${indisp ? " disabled" : ""}>` +
+      `<span>${esc(a.nome)} <span class="pj-nivel">${nivel}</span>${indisp ? ` <span class="pj-indisp">(esta planilha não permite)</span>` : ""}</span></label>`;
+  };
+  h += `<details class="pj-analises-lista"${E.modo === "manual" ? " open" : ""}><summary>${E.modo === "manual" ? "Análises marcadas" : "Ver ou mudar as análises uma a uma"} (${ativas.size} de ${ANALISES.length})</summary>` +
+    grupos.map((g) => `<fieldset class="pj-pdf-grupo"><legend>${esc(g)}</legend>${ANALISES.filter((a) => a.grupo === g).map(item).join("")}</fieldset>`).join("") +
+    `</details></fieldset>`;
+  return h;
+}
+
+function mudarAnalises(nova) {
+  S.analises = nova;
+  salvarEscolha(nova);
+  const aberta = document.querySelector(".pj-analises-lista[open]") !== null;
+  const caixa = $("#escolha-analises");
+  if (caixa) caixa.innerHTML = painelAnalises();
+  if (S.df && S.resultado && !S.resultado.erros.length) {
+    renderTudo();
+    toast("Relatório atualizado com as análises escolhidas.");
+  }
+  if (aberta) for (const d of document.querySelectorAll(".pj-analises-lista")) d.open = true;
+}
+
 function renderTudo() {
   $("#relatorio").innerHTML = "";
   renderConfig();
@@ -869,7 +921,9 @@ function renderTudo() {
   }
   msgs.innerHTML = textoBR(h);
   S.vig = analisarVigilancia(m, S.df, idadeRel(), (S.cfg.met || []).map((x) => x.Coluna));
-  $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig, { nColetas }));
+  const modo = MODOS.find((x) => x.id === S.analises.modo);
+  $("#relatorio").innerHTML = textoBR(renderRelatorio(m, idadeRel(), S.vig, { nColetas, analises: analisesAtivas(S.analises),
+    modoNome: S.analises.modo === "manual" ? "escolhidas manualmente" : modo.nome }));
   // convite para usar sem internet: junto do mapa, que é o que precisa ser baixado
   $("#painel-mapa")?.insertAdjacentHTML("afterend", avisoUsoOffline());
   const aba = document.querySelector(`#relatorio .pj-aba[data-aba="${S.abaRel}"]`);
