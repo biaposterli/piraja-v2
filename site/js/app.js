@@ -5,7 +5,7 @@ import { esc, sortedStr, normText, textoBR, literal } from "./util.js";
 import { TODAS, criteriosAtivos, coletasDuplicadas, coletasNaoReconhecidas, REQUIRED_COLUMNS, CATEGORIAS_VALIDAS, categoriaDe } from "./engine.js";
 import { sugerirEspecie, ehEspeciePadrao } from "./sugestoes.js";
 import { SECOES_PDF, RESUMIDO, salvarOpcoesPdf } from "./opcoes-pdf.js";
-import { COLUNAS_IDADE, PRESETS, lerIdades, presetAutomatico, lerCortes, lerConfigIdade, faixas, nomesDoPreset } from "./idade.js";
+import { COLUNAS_IDADE, PRESETS, lerIdades, presetAutomatico, cortesDoPreset, presetDosCortes, lerCortes, lerConfigIdade, faixas, nomesDoPreset } from "./idade.js";
 import { AMOSTRAS_VALIDAS, atualizarContagens, construirConfig } from "./config.js";
 import { lerPlanilha } from "./tabela.js";
 import { prepararPlanilha, estadoInicialConfig, analisar } from "./pipeline.js";
@@ -530,7 +530,7 @@ function aoMudar(e) {
   if (t.matches("[data-pdf], [data-pdf-bairro]")) { salvarOpcoesPdf(opcoesPdfDoDom()); return; }
   if (t.dataset.campo === "idade_preset" || t.dataset.campo === "idade_cortes") {
     lerRascunhoDoDom();
-    if (t.dataset.campo === "idade_preset" && t.value) S.rascunho.idade.texto = PRESETS.find((p) => p.id === t.value).cortes.join(", ");
+    if (t.dataset.campo === "idade_preset" && t.value) S.rascunho.idade.texto = cortesDoPreset(PRESETS.find((p) => p.id === t.value), S.idades).join(", ");
     marcarPendente();
     renderConfig();
     return;
@@ -580,7 +580,7 @@ async function carregarArquivo(file, { teste = false } = {}) {
     S.idades = lerIdades(prep.df);
     if (S.idades) {
       const daPlanilha = lerConfigIdade(planilha);
-      S.cfg.idade = { cortes: daPlanilha || presetAutomatico(S.idades).cortes, daPlanilha: Boolean(daPlanilha) };
+      S.cfg.idade = { cortes: daPlanilha || cortesDoPreset(presetAutomatico(S.idades), S.idades), daPlanilha: Boolean(daPlanilha) };
     }
     S.rascunho = clonarCfg(S.cfg);
     S.pendente = false;
@@ -768,7 +768,7 @@ function renderConfig() {
 function painelIdade(R) {
   const I2 = S.idades;
   const cortes = lerCortes(R.idade.texto);
-  const atual = PRESETS.find((p) => cortes && p.cortes.join() === cortes.join());
+  const atual = presetDosCortes(cortes, I2);
   const fonte = { idade: "coluna idade", idade_anos: "coluna idade_anos", idade_meses: "coluna idade_meses",
     data_nascimento: "data_nascimento e data_coleta" }[I2.fonte];
   const fmt = (x) => (x < 2 ? `${Math.round(x * 12)} meses` : `${x.toFixed(1).replace(".", ",")} anos`);
@@ -787,10 +787,10 @@ function painelIdade(R) {
   if (I2.semColetaData) avisos.push("há data_nascimento mas falta a coluna data_coleta, então a idade não pôde ser calculada");
   return `<div data-painel="cfg-ida" data-grupo="cfg"${S.abaCfg === "cfg-ida" ? "" : " hidden"}>` +
     `<div class="pj-legenda">Idade lida da ${fonte}: ${I2.nComIdade} paciente(s), de ${fmt(I2.min ?? 0)} a ${fmt(I2.max ?? 0)}. ` +
-    `Escolha faixas padrão ou escreva os limites inferiores, em anos (ex.: <b>0, 2, 4, 6</b> = 0–1, 2–3, 4–5 e 6 anos ou mais).</div>` +
+    `Escolha faixas padrão ou escreva os limites inferiores, em anos (ex.: <b>0, 2, 4, 6</b> = 0 a 1 ano, 2 a 3 anos, 4 a 5 anos e 6 anos ou mais).</div>` +
     `<div class="pj-cols c2"><label class="pj-campo"><span>Faixas padrão</span><select data-campo="idade_preset">` +
     `<option value=""${atual ? "" : " selected"}>Personalizadas</option>` +
-    PRESETS.map((p) => `<option value="${p.id}"${atual === p ? " selected" : ""}>${esc(p.nome)} — ${p.cortes.join(", ")}</option>`).join("") +
+    PRESETS.map((p) => { const c = cortesDoPreset(p, I2); return `<option value="${p.id}"${atual === p ? " selected" : ""}>${esc(p.nome)} — ${c.length > 8 ? `${c.slice(0, 4).join(", ")} … ${c[c.length - 1]}` : c.join(", ")}</option>`; }).join("") +
     `</select></label><label class="pj-campo"><span>Limites inferiores das faixas (anos)</span>` +
     `<input type="text" data-campo="idade_cortes" value="${esc(R.idade.texto)}" inputmode="decimal" data-dica="Números separados por vírgula. Cada número começa uma faixa; a última vai até o fim."></label></div>` +
     (cortes ? `<div class="pj-secao-sub" style="margin-top:6px">Pacientes por faixa</div>${prev}` : alerta("aviso", "Limites inválidos: use números de 0 a 120 separados por vírgula.")) +

@@ -1,6 +1,6 @@
 // Teste da leitura de idade e das faixas etárias (site/js/idade.js).
 // Uso: node tests/idade.mjs  — termina com código 1 se algo falhar.
-const { paraAnos, paraData, lerCortes, faixas, lerIdades, PRESETS } = await import("../site/js/idade.js");
+const { paraAnos, paraData, lerCortes, faixas, lerIdades, PRESETS, cortesDoPreset, presetDosCortes, presetAutomatico } = await import("../site/js/idade.js");
 let falhas = 0;
 const ok = (cond, msg) => { if (!cond) { falhas++; console.log("FALHOU:", msg); } };
 const perto = (a, b) => a !== null && Math.abs(a - b) < 0.01;
@@ -24,14 +24,22 @@ ok(JSON.stringify(lerCortes("6;2 4")) === "[0,2,4,6]", "cortes fora de ordem, se
 ok(lerCortes("a, b") === null, "cortes inválidos");
 ok(lerCortes("0, 200") === null, "corte acima de 120");
 const f = faixas([0, 2, 4, 6]).map((x) => x.rotulo).join(" | ");
-ok(f === "0–1 ano | 2–3 anos | 4–5 anos | 6 anos ou mais", "rótulos pré-escolar: " + f);
+ok(f === "0 a 1 ano | 2 a 3 anos | 4 a 5 anos | 6 anos ou mais", "rótulos de 2 em 2 anos: " + f);
 const g = faixas([0, 5, 10]).map((x) => x.rotulo).join(" | ");
-ok(g === "0–4 anos | 5–9 anos | 10 anos ou mais", "rótulos 5 anos: " + g);
+ok(g === "0 a 4 anos | 5 a 9 anos | 10 anos ou mais", "rótulos 5 anos: " + g);
 const h = faixas([0, 1, 2]).map((x) => x.rotulo).join(" | ");
 ok(h === "Menos de 1 ano | 1 ano | 2 anos ou mais", "faixas de 1 ano: " + h);
 const k = faixas([0, 1.5, 3]).map((x) => x.rotulo).join(" | ");
 ok(k === "0 a < 1,5 anos | 1,5 a < 3 anos | 3 anos ou mais", "faixas fracionadas: " + k);
 ok(PRESETS.length === 3, "3 conjuntos padrão");
+const dois = PRESETS.find((p) => p.id === "dois"), ibge = PRESETS.find((p) => p.id === "ibge5");
+ok(cortesDoPreset(dois, { max: 5.4 }).join() === "0,2,4,6", "2 em 2 até 5,4 anos: " + cortesDoPreset(dois, { max: 5.4 }));
+ok(cortesDoPreset(dois, { max: 6 }).join() === "0,2,4,6,8", "2 em 2 até 6 anos: " + cortesDoPreset(dois, { max: 6 }));
+ok(cortesDoPreset(ibge, { max: 43 }).join() === "0,5,10,15,20,25,30,35,40,45", "IBGE até 43 anos");
+ok(cortesDoPreset(ibge, { max: 104 }).slice(-1)[0] === 100, "IBGE fecha em 100 anos ou mais");
+ok(faixas(cortesDoPreset(ibge, { max: 104 })).slice(-1)[0].rotulo === "100 anos ou mais", "último grupo do IBGE");
+ok(presetDosCortes([0, 2, 4, 6], { max: 5 }) === dois, "reconhece o conjunto de 2 em 2");
+ok(presetAutomatico({ max: 6 }) === dois && presetAutomatico({ max: 40 }) === ibge, "escolha automática");
 
 // leitura por paciente: 1ª coleta com idade; idade só na P2; inconsistência; inválida
 const df = { columns: ["id_paciente", "coleta", "idade"], rows: [
