@@ -19,7 +19,7 @@ cpSync("site", path.join(raiz, "site"), { recursive: true, filter: (f) => !f.inc
 mkdirSync(path.join(raiz, "tests"), { recursive: true });
 cpSync("tests/servidor.mjs", path.join(raiz, "tests/servidor.mjs"));
 const cfg = path.join(raiz, "site/js/cadastro-config.js");
-writeFileSync(cfg, readFileSync(cfg, "utf8").replace('URL_CADASTRO = ""', `URL_CADASTRO = "${URL_TESTE}"`).replace('CONTATO = ""', 'CONTATO = "lapahv@exemplo.org"'));
+writeFileSync(cfg, readFileSync(cfg, "utf8").replace(/URL_CADASTRO = "[^"]*"/, `URL_CADASTRO = "${URL_TESTE}"`).replace(/CONTATO = "[^"]*"/, 'CONTATO = "lapahv@exemplo.org"'));
 const porta = 8790 + Math.floor(Math.random() * 100);
 const srv = spawn(process.execPath, ["tests/servidor.mjs", String(porta)], { cwd: raiz, stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));

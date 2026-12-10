@@ -53,6 +53,8 @@ async def gerar(pg, nome):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); ctx = await b.new_context(accept_downloads=True, viewport={'width':1440,'height':900})
+        # o login (cadastro por e-mail) fica de fora dos testes: sessão de teste já aberta
+        await ctx.add_init_script("localStorage.setItem('piraja.sessao', JSON.stringify({email:'teste@exemplo.org',token:'teste',perfil:{nome:'Teste Automático'}}))")
         async def injeta(route):
             resp = await route.fetch(); body = await resp.text()
             body = body.replace('const svg = figuraEstatica(r.cena);', 'const svg = figuraEstatica(r.cena); window.__svgMapa = svg;')

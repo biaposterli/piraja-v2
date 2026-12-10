@@ -22,6 +22,8 @@ const browser = await puppeteer.launch({
   headless: true, defaultViewport: { width: 1440, height: 1000, deviceScaleFactor: 1 },
 });
 const page = await browser.newPage();
+// o login (cadastro por e-mail) fica de fora dos testes: sessão de teste já aberta
+await page.evaluateOnNewDocument(() => localStorage.setItem("piraja.sessao", JSON.stringify({ email: "teste@exemplo.org", token: "teste", perfil: { nome: "Teste Automático" } })));
 const erros = [];
 page.on("console", (m) => { if (["error", "warning"].includes(m.type())) erros.push(`[${m.type()}] ${m.text()}`); });
 page.on("pageerror", (e) => erros.push(`[pageerror] ${e.message}`));

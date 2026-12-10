@@ -616,7 +616,8 @@ function extPad(b, frac = 0.06, minimo = 0.01) {
 // cena do mapa (equivalente a preparar_mapa, antes de desenhar)
 // ---------------------------------------------------------------------------
 export async function prepararCena(metrics, o) {
-  const { nivel, indicador, modoClasses = "auto", limites = null, colNome = null, recorte = "brasil", recorteValor = null, estilo = "areas" } = o;
+  const { nivel, indicador, modoClasses = "auto", limites = null, colNome = null, recorte = "brasil", recorteValor = null, estilo = "areas",
+    medida = "Prevalência", qualTexto = null, pessoas = "pacientes" } = o;
   let { mostrarRotulos = null } = o;
   await prepararPolylabel();
   const valorCol = indicador === "todos" ? "prevalencia" : "prevalencia_patogenico";
@@ -716,15 +717,16 @@ export async function prepararCena(metrics, o) {
   const lims = classes(areas.map((f) => f.props[valorCol]), modoClasses);
   if (mostrarRotulos === null) mostrarRotulos = areas.length <= 15;
   const pequenos = areas.filter((f) => f.props.n_pacientes < 10).length;
-  if (pequenos) avisos.push(`${pequenos} área(s) com menos de 10 pacientes: prevalência pouco precisa — interprete com cuidado (veja o IC 95% na tabela).`);
+  if (pequenos) avisos.push(`${pequenos} área(s) com menos de 10 ${pessoas}: ${medida.toLowerCase()} pouco precisa — interprete com cuidado (veja o IC 95% na tabela).`);
   if (!pontos && nivel === "municipio" && (recorte === "brasil" || recorte === "regiao")) {
     avisos.push("Em escala nacional/regional, municípios pequenos ficam quase invisíveis como áreas — se for o caso, use 'Círculos proporcionais'.");
   }
   for (const f of areas) f.ponto = pontoRepresentativo(f.geom);
-  const titulo = `Prevalência de ${qual} por ${unidade} de residência — ${local}`;
+  const titulo = qualTexto === null ? `Prevalência de ${qual} por ${unidade} de residência — ${local}`
+    : `${medida}${qualTexto ? ` de ${qualTexto}` : ""} por ${unidade} de residência — ${local}`;
   return {
     ok: true, avisos, titulo,
     cena: { areas, valorCol, lims, ext, pontos, rotulos: mostrarRotulos, fundo, fundoClaro, ufsContorno, sem, rotuloArea: rotArea,
-      recorte, ufsDestaque: ufsDados.size ? ufsDados : ufsRec, titulo, nota, ufsGdf },
+      recorte, ufsDestaque: ufsDados.size ? ufsDados : ufsRec, titulo, nota, ufsGdf, medida, rotuloN: `${pessoas[0].toUpperCase()}${pessoas.slice(1)}` },
   };
 }

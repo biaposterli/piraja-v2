@@ -95,13 +95,15 @@
 .pi-ativa:hover .pi-ir { background: var(--primario-hover); }
 .pi-ativa:hover .pi-ir svg { transform: translateX(2px); }
 
-.pi-grade { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.pi-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pi-rapida { margin-bottom: 40px; }
+.pi-rapida .pi-ativa { margin-bottom: 0; }
+a.pi-area:hover { border-color: var(--acento); }
 
 .pi-rodape { border-top: 1px solid var(--linha); margin-top: 48px; padding-top: 16px; color: var(--tinta-suave-ds); font-size: 12px; line-height: 18px; }
 .pi-rodape p { margin: 0 0 8px; }
 .pi-rodape .pj-offline { color: var(--tinta-suave-ds); }
 
-@media (max-width: 1100px) { .pi-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .pi-hero { grid-template-columns: minmax(0, 1fr); padding: 32px 24px; }
   .pi-hero-simbolo { display: none; }

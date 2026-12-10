@@ -22,7 +22,11 @@ const modoRotulos = (v) => (v === undefined || v === null ? null : v === "nao" ?
 
 const alerta = (tipo, t) => `<div class="pj-alerta ${tipo}">${t}</div>`;
 
-export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
+/**
+ * textos (opcional, para outras áreas além do Entero): { medida: "Positividade", qualTexto: "" , pessoas: "pessoas",
+ * semIndicador: true } — sem eles, o painel fica como o do Entero.
+ */
+export async function montarPainelMapa(raiz, metrics, aoGerarFigura, textos = {}) {
   const E = {
     nivel: "municipio", indicador: "todos", classes: "auto", estilo: "areas", fonteBairros: "ibge",
     recorte: { municipio: "brasil", bairro: "municipio" }, valor: {}, rotulos: new Map(),
@@ -53,8 +57,8 @@ export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
     }
     let h = `<div class="pj-controles">` +
       radios("nivel", "Nível", [["municipio", "Município"], ["bairro", "Bairro"]], E.nivel) +
-      radios("indicador", "Indicador", [["todos", "Todos os parasitos"], ["patogenicos", "Somente patogênicos"]], E.indicador) +
-      radios("classes", "Classes de prevalência", [["auto", "Automáticas"], ["fixas", "Fixas"]], E.classes,
+      (textos.semIndicador ? "" : radios("indicador", "Indicador", [["todos", "Todos os parasitos"], ["patogenicos", "Somente patogênicos"]], E.indicador)) +
+      radios("classes", `Classes de ${(textos.medida || "Prevalência").toLowerCase()}`, [["auto", "Automáticas"], ["fixas", "Fixas"]], E.classes,
         "Automáticas: 5 faixas de 5 em 5 pontos (ou mais largas) a partir dos dados. Fixas: <10, 10–20, 20–40, 40–60, ≥60% — use para comparar estudos.") +
       `</div><div class="pj-controles">` +
       radios("recorte", "Recorte do mapa", [["brasil", "Brasil"], ["regiao", "Região"], ["estado", "Estado"], ["municipio", "Município"]], rec,
@@ -114,6 +118,7 @@ export async function montarPainelMapa(raiz, metrics, aoGerarFigura) {
         limites: E.nivel === "bairro" && E.fonteBairros === "arquivo" ? E.limites : null, colNome: E.colNome,
         mostrarRotulos: modoRotulos(E.rotulos.get(`${E.nivel}:${rec}:${valor}`)),
         recorte: rec, recorteValor: valor, estilo: E.nivel === "municipio" ? E.estilo : "areas",
+        ...(textos.medida ? { medida: textos.medida, qualTexto: textos.qualTexto ?? "", pessoas: textos.pessoas || "pessoas" } : {}),
       });
     } catch (e) {
       console.error(e);
