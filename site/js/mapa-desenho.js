@@ -866,10 +866,10 @@ export function figuraEstatica(cena) {
   s += escala(ax, lat);
   const itensLeg = RAMPA.map((c, i) => ({ cor: c, rotulo: rotulosClasses(lims)[i] }));
   if (cena.sem && cena.sem.length) itensLeg.push({ cor: SEM_DADO, rotulo: `${cena.rotuloArea} sem dados` });
-  s += legenda(ax.x + 1.06 * ax.w, ax.y + (1 - 0.62) * ax.h, "Prevalência", itensLeg);
+  s += legenda(ax.x + 1.06 * ax.w, ax.y + (1 - 0.62) * ax.h, cena.medida || "Prevalência", itensLeg);
   if (pontos) {
     const refs = [...new Set([0.25, 0.5, 1.0].map((f) => Math.max(1, Math.round(nmax * f))))].sort((a, b) => a - b);
-    s += legenda(ax.x + 1.06 * ax.w, ax.y + (1 - 0.25) * ax.h, "Pacientes (n)",
+    s += legenda(ax.x + 1.06 * ax.w, ax.y + (1 - 0.25) * ax.h, `${cena.rotuloN || "Pacientes"} (n)`,
       refs.map((v) => ({ rotulo: String(v), diam: Math.sqrt(tam(v, nmax)) * PT })), { borderpad: 0.9, labelspacing: 1.3, handletextpad: 1.2 });
   }
   if (cena.recorte !== "brasil") s += inset([0.765, 0.6, 0.2, 0.3], cena.ufsGdf, new Set(cena.ufsDestaque), ext);
@@ -1095,7 +1095,7 @@ export function mapaInterativo(el, cena) {
     const p = f.props;
     const ic = valorCol === "prevalencia" && p.ic95_inf !== null && p.ic95_inf !== undefined && p.ic95_sup !== null
       ? ` (IC 95%: ${br(p.ic95_inf)}–${br(p.ic95_sup)}%)` : "";
-    return `${p.nome}\n${rotuloArea}\nPacientes: ${Math.trunc(p.n_pacientes)}\nPrevalência: ${br(p[valorCol])}%${ic}`;
+    return `${p.nome}\n${rotuloArea}\n${cena.rotuloN || "Pacientes"}: ${Math.trunc(p.n_pacientes)}\n${cena.medida || "Prevalência"}: ${br(p[valorCol])}%${ic}`;
   };
   el.innerHTML = `<svg viewBox="0 0 ${larg} ${altura}" width="${larg}" height="${altura}" font-family="${FONTE}, sans-serif" role="img" aria-label="${esc(cena.titulo)}"></svg>` +
     `<div class="zoom"><button type="button" data-z="1.5" aria-label="Aproximar">+</button><button type="button" data-z="0.667" aria-label="Afastar">−</button><button type="button" data-z="0" aria-label="Enquadrar">⟲</button></div>`;
@@ -1180,7 +1180,7 @@ export function mapaInterativo(el, cena) {
     const lh = 18 * RAMPA.length + 34;
     const lx = larg - lw - 10, ly = altura - lh - 10;
     s += `<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="4" fill="#FFFFFF" fill-opacity=".92" stroke="${LINHA}"/>` +
-      `<text x="${lx + 10}" y="${ly + 20}" font-size="11.5" font-weight="600" fill="${TINTA}">Prevalência</text>`;
+      `<text x="${lx + 10}" y="${ly + 20}" font-size="11.5" font-weight="600" fill="${TINTA}">${esc(cena.medida || "Prevalência")}</text>`;
     RAMPA.forEach((c, i) => {
       s += `<rect x="${lx + 10}" y="${ly + 30 + i * 18}" width="13" height="13" fill="${c}" stroke="${TINTA_SUAVE}" stroke-width=".5"/>` +
         `<text x="${lx + 30}" y="${ly + 41 + i * 18}" font-size="11" fill="${TINTA}">${esc(rots[i])}</text>`;

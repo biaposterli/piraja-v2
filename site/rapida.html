@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pirajá · Análise rápida</title>
+  <meta name="description" content="Pirajá · Análise rápida — envie a planilha de qualquer teste ou inquérito (quem, resultado e onde) e veja a positividade com IC 95%, o mapa, as faixas etárias do IBGE, a curva por semana epidemiológica e os fatores associados. Tudo roda no seu aparelho.">
+  <meta name="theme-color" content="#11483D">
+  <meta name="application-name" content="Pirajá">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pirajá">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="brand/piraja-favicon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="brand/piraja-favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="brand/app/icone-180.png">
+  <link rel="preload" href="brand/fonts/InstrumentSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="brand/fonts/Fraunces-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/piraja.css">
+  <script type="module" src="js/rapida.js"></script>
+</head>
+<body>
+  <a class="pj-pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <aside class="pj-barra" id="barra" aria-label="Navegação do Pirajá">
+    <div class="marca">
+      <a class="marca-link" href="./" title="Voltar ao início do Pirajá (todas as áreas)">
+        <span class="marca-inteira pj-marca-rapida"><img src="brand/piraja-simbolo-negativo.svg" alt="" width="40" height="40"><span><b>Pirajá</b><small>Análise rápida</small></span></span>
+        <img class="marca-simbolo" src="brand/piraja-favicon.svg" alt="Pirajá — voltar ao início" width="36" height="36">
+      </a>
+      <button class="pj-recolher" type="button" data-acao="recolher-barra" aria-label="Recolher a barra lateral" aria-expanded="true" title="Recolher a barra lateral">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <a class="pj-voltar" href="./" title="Voltar à página inicial do Pirajá"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16 10H5m4.5-4.5L5 10l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Todas as áreas</span></a>
+    <nav class="pj-nav" id="nav" aria-label="Seções"></nav>
+    <div class="pj-barra-rodape">
+      <div class="pj-arquivo-atual" id="arquivo-atual" hidden></div>
+      <div class="privado" data-icone="cadeado">
+        <p><strong>Seus dados ficam com você.</strong> A planilha é lida e analisada no seu aparelho — ela nunca é enviada a um servidor.</p>
+      </div>
+      <p class="pj-sessao" id="sessao" hidden></p>
+      <p class="pj-offline" id="offline" hidden>Disponível sem internet</p>
+      <div class="pj-barra-parceiros" aria-label="Realização">
+        <span>Realização</span>
+        <div><img src="brand/parceiros/lapahv.png" alt="LaPaHV" width="41" height="50"><img src="brand/parceiros/ufrn.png" alt="UFRN" width="103" height="33"></div>
+      </div>
+    </div>
+  </aside>
+
+  <header class="pj-topo-movel">
+    <div class="pj-topo-marca">
+      <a class="pj-voltar-movel" href="./" aria-label="Voltar para todas as áreas" title="Todas as áreas"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16 10H5m4.5-4.5L5 10l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="marca-link" href="./" title="Voltar ao início do Pirajá"><img src="brand/piraja-horizontal-cor.svg" alt="Pirajá — voltar ao início" height="30"></a>
+    </div>
+  </header>
+  <nav class="pj-mnav" id="mnav" aria-label="Seções"></nav>
+
+  <main class="pj-main" id="conteudo">
+    <header class="pj-topbar">
+      <h1 class="nome" id="titulo-secao">Análise rápida</h1>
+      <div class="sub">Pirajá · análise rápida · qualquer teste ou agravo</div>
+    </header>
+
+    <!-- ===================================================== início -->
+    <section data-view="inicio">
+      <section class="pj-hero">
+        <div>
+          <h2>Positivo ou negativo, de quem e de onde. O resto é com o Pirajá.</h2>
+          <p>Envie a planilha de qualquer teste, inquérito ou investigação e veja a positividade com IC 95%, o mapa por município e bairro, as faixas etárias do IBGE, a curva por semana epidemiológica e os fatores associados, com relatório em PDF e Excel.</p>
+          <div class="pj-btns" style="margin-top:18px">
+            <button class="pj-btn claro" type="button" data-ir="planilha" data-icone="upload">Enviar planilha</button>
+            <a class="pj-btn contorno" href="exemplos/Modelo_Analise_Rapida_Piraja.xlsx" download data-icone="baixar-claro">Baixar modelo (.xlsx)</a>
+          </div>
+        </div>
+      </section>
+      <section class="pj-passo">
+        <span class="pj-eyebrow">Só precisa de três colunas</span>
+        <div class="pj-rapida-tres">
+          <div><b>1</b><span><strong>Quem</strong>: um código por pessoa ou amostra (sem nome nem CPF)</span></div>
+          <div><b>2</b><span><strong>Resultado</strong>: positivo, negativo, reagente, detectável, 1/0…</span></div>
+          <div><b>3</b><span><strong>Onde</strong>: município e UF; bairro, se tiver</span></div>
+        </div>
+        <p class="pj-legenda">Idade ou data de nascimento, sexo, data da coleta, nome do teste e qualquer outra coluna entram sozinhas, se existirem. Não precisa ser o modelo: ao enviar a sua planilha, você confere qual coluna é o quê.</p>
+      </section>
+    </section>
+
+    <!-- ===================================================== planilha -->
+    <section data-view="planilha" hidden>
+      <section class="pj-passo">
+        <div class="pj-step"><div class="badge">1</div><h2>Envie a planilha</h2></div>
+        <p>Uma linha por pessoa ou por amostra. Vale a planilha do laboratório, da unidade de saúde ou do inquérito, do jeito que está, ou o <a href="exemplos/Modelo_Analise_Rapida_Piraja.xlsx" download>modelo do Pirajá</a>.</p>
+        <label class="pj-drop" id="drop">
+          <input type="file" id="arquivo" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+          <span data-icone="upload"></span>
+          <strong>Arraste a planilha para cá ou clique para escolher</strong>
+          <small>.xlsx, .xls ou .csv · o arquivo é lido no seu aparelho e não sai dele</small>
+        </label>
+        <div id="msgs-arquivo"></div>
+      </section>
+      <section class="pj-passo pj-teste">
+        <div>
+          <span class="pj-eyebrow">Planilha de teste</span>
+          <h2>Quer experimentar antes?</h2>
+          <p>Um inquérito fictício com teste rápido: 1.460 pessoas de 15 municípios do RN, com bairro em Natal, data da coleta, data de nascimento, sexo e zona. Tem algumas grafias diferentes de propósito, para mostrar o passo de conferir os valores.</p>
+        </div>
+        <div class="pj-btns">
+          <button class="pj-btn" type="button" data-acao="abrir-teste">Abrir a planilha de teste</button>
+          <a class="pj-btn sec" href="exemplos/Planilha_Teste_Analise_Rapida.xlsx" download>Baixar (.xlsx)</a>
+        </div>
+      </section>
+    </section>
+
+    <section data-view="colunas" hidden><section class="pj-passo" id="passo-colunas"></section></section>
+    <section data-view="valores" hidden><section class="pj-passo" id="passo-valores"></section></section>
+    <section data-view="escolha" hidden><section class="pj-passo" id="passo-escolha"></section></section>
+    <section data-view="relatorio" hidden><div id="relatorio"></div></section>
+
+    <!-- ===================================================== ajuda -->
+    <section data-view="ajuda" hidden>
+      <div class="pj-ajuda-grade">
+        <section class="pj-passo">
+          <h2>Passo a passo</h2>
+          <ol class="pj-lista">
+            <li><strong>Envie</strong> a planilha (Planilha).</li>
+            <li><strong>Confira as colunas</strong>: quem, resultado e onde são obrigatórias.</li>
+            <li><strong>Confira os valores</strong>: o que conta como positivo, municípios e datas.</li>
+            <li><strong>Diga como as pessoas foram escolhidas</strong>: isso decide se o número se chama positividade ou prevalência.</li>
+            <li><strong>Leia e exporte</strong> o relatório em PDF e Excel.</li>
+          </ol>
+        </section>
+        <section class="pj-passo">
+          <h2>Positividade ou prevalência?</h2>
+          <p><strong>Positividade</strong> é a parte de positivos entre quem foi testado. Quando as pessoas procuraram o serviço ou foram notificadas, ela costuma ser maior que a frequência na população, porque quem procura o teste tem mais motivo para estar positivo.</p>
+          <p><strong>Prevalência</strong> só faz sentido quando o teste foi feito numa amostra planejada ou no grupo inteiro (todos os alunos de uma escola, sorteio de casas). Mesmo assim, ela vale para esse grupo.</p>
+        </section>
+        <section class="pj-passo">
+          <h2>Como o Pirajá conta</h2>
+          <p>Uma pessoa conta uma vez: se o mesmo código aparece em mais de uma linha, ela é positiva quando algum resultado for positivo. Resultados inconclusivos ou inválidos ficam fora do denominador e são contados à parte. O IC 95% é calculado pelo método de Wilson.</p>
+          <p>As semanas epidemiológicas vão de domingo a sábado; a semana 1 é a que contém o dia 4 de janeiro.</p>
+        </section>
+      </div>
+    </section>
+
+    <footer class="pj-rodape">
+      <div class="pj-realizacao">
+        <span class="pj-eyebrow">Realização</span>
+        <div class="logos">
+          <img src="brand/parceiros/lapahv.png" alt="LaPaHV — Laboratório de Parasitologia Humana e Veterinária" width="62" height="90">
+          <img class="ufrn" src="brand/parceiros/ufrn.png" alt="UFRN — Universidade Federal do Rio Grande do Norte" width="168" height="54">
+        </div>
+      </div>
+      <p>Pirajá — a análise roda inteiramente no seu aparelho; nenhum dado da planilha é transmitido.</p>
+      <p>Site desenvolvido com o auxílio do Claude, assistente de inteligência artificial da Anthropic.</p>
+    </footer>
+  </main>
+
+  <div class="pj-dica" id="dica" hidden></div>
+  <noscript><div class="pj-toast">O Pirajá precisa de JavaScript ativado no navegador.</div></noscript>
+</body>
+</html>

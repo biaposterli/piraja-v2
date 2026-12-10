@@ -27,6 +27,8 @@ async def main():
             if planilha != atual:
                 if ctx: await ctx.close()
                 ctx = await b.new_context(accept_downloads=True, viewport={'width': 1440, 'height': 900})
+                # o login (cadastro por e-mail) fica de fora dos testes: sessão de teste já aberta
+                await ctx.add_init_script("localStorage.setItem('piraja.sessao', JSON.stringify({email:'teste@exemplo.org',token:'teste',perfil:{nome:'Teste Automático'}}))")
                 async def injeta(route):
                     resp = await route.fetch(); body = await resp.text()
                     await route.fulfill(response=resp, body=body.replace('const svg = figuraEstatica(r.cena);', 'const svg = figuraEstatica(r.cena); window.__svgMapa = svg; window.__seq = (window.__seq||0)+1;'))
