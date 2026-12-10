@@ -581,3 +581,17 @@ a.pj-btn.sec { text-decoration: none; }
 .pj-check.indisp { opacity: .55; }
 .pj-indisp { font-size: 12.5px; color: var(--tinta-clara); }
 .pj-rel-modo { margin: 2px 0 8px; }
+
+/* ---- login (cadastro por e-mail) */
+.pj-login { width: min(520px, calc(100vw - 32px)); }
+.pj-login .pj-campo { margin: 2px 0 4px; }
+.pj-login .pj-campo input, .pj-login .pj-campo select { max-width: none; width: 100%; box-sizing: border-box; border: 1px solid var(--linha); border-radius: 8px; padding: 9px 11px; background: #fff; font: inherit; }
+.pj-login .pj-codigo { font-size: 24px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.pj-login .pj-check { font-size: 14px; }
+.pj-login .pj-login-msg:empty { display: none; }
+.pj-privacidade { font-size: 13px; color: var(--tinta-suave); border-top: 1px solid var(--linha); padding-top: 8px; }
+.pj-privacidade summary { cursor: pointer; color: var(--mata); font-weight: 600; }
+.pj-privacidade p { margin: 6px 0 0; font-size: 13px; }
+.pj-sessao { font-size: 12.5px; line-height: 1.4; margin: 0 0 6px; }
+.pj-sessao span { display: block; opacity: .75; overflow: hidden; text-overflow: ellipsis; }
+.pj-sessao-sair { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

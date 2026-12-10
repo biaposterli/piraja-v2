@@ -5,6 +5,7 @@ import { esc, sortedStr, normText, textoBR, literal } from "./util.js";
 import { TODAS, criteriosAtivos, coletasDuplicadas, coletasNaoReconhecidas, REQUIRED_COLUMNS, CATEGORIAS_VALIDAS, categoriaDe } from "./engine.js";
 import { sugerirEspecie, ehEspeciePadrao } from "./sugestoes.js";
 import { lerOpcoesPdf, salvarOpcoesPdf } from "./opcoes-pdf.js";
+import { exigirLogin } from "./login.js";
 import { ANALISES, MODOS, analisesAtivas, trocarModo, marcarAnalise, lerEscolha, salvarEscolha, secoesPdf } from "./analises.js";
 import { COLUNAS_IDADE, PRESETS, lerIdades, presetAutomatico, cortesDoPreset, presetDosCortes, lerCortes, lerConfigIdade, faixas, nomesDoPreset } from "./idade.js";
 import { AMOSTRAS_VALIDAS, atualizarContagens, construirConfig } from "./config.js";
@@ -280,6 +281,7 @@ async function instalar() {
 
 // ===================================================================== início
 function iniciar() {
+  exigirLogin("Entero");
   $("#hero").insertAdjacentHTML("beforeend", I.microscopio());
   $("#escolha-analises").innerHTML = painelAnalises();
   $("#etapas").innerHTML = I.ETAPAS.map(([k, t, d, fn]) =>

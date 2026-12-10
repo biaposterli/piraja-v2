@@ -1,6 +1,9 @@
 // Página inicial do Pirajá (escolha da área de análise): ícone do cadeado,
 // botão de instalar o app e service worker. A análise fica nas páginas de cada área.
 import { icones } from "./ilustracoes.js";
+import { exigirLogin } from "./login.js";
+
+exigirLogin("Início");
 
 for (const el of document.querySelectorAll('[data-icone="cadeado"]')) {
   el.insertAdjacentHTML("afterbegin", icones.cadeado("#F4F1EA", "#D08A6A"));
