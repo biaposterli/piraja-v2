@@ -24,7 +24,7 @@ var COLUNAS_ACESSOS = ["data_hora", "email", "area"];
 var COLUNAS_SESSOES = ["email", "token_hash", "criada_em"];
 
 var CODIGO_VALIDADE_S = 600;      // 10 minutos
-var CODIGOS_POR_HORA = 5;         // por e-mail
+var CODIGOS_POR_HORA = 10;        // por e-mail
 var TENTATIVAS_POR_CODIGO = 5;
 
 var CARGOS = ["Pesquisador(a) ou docente", "Estudante de graduação", "Estudante de pós-graduação",
@@ -106,13 +106,14 @@ function acaoVerificar(d) {
     return { ok: false, erro: "Muitas tentativas. Peça um novo código.", vencido: true };
   }
   cache.put("t:" + email, String(tentativas), CODIGO_VALIDADE_S);
-  if (hash(codigo) !== guardado) return { ok: false, erro: "Código errado. Confira o e-mail e tente de novo." };
-  cache.remove("c:" + email);
+  if (hash(codigo) !== guardado) return { ok: false, erro: "Código errado. Use o código do e-mail mais recente e tente de novo." };
   var token = Utilities.getUuid() + Utilities.getUuid();
   comTrava(function () {
     aba(ABA_SESSOES).appendRow([email, hash(token), new Date()]);
   });
   var perfil = lerPerfil(email);
+  // só apaga o código depois que a sessão foi gravada (se algo falhar, o mesmo código ainda vale)
+  cache.removeAll(["c:" + email, "t:" + email, "n:" + email]);
   return { ok: true, token: token, novo: !perfil, perfil: perfil };
 }
 
@@ -275,6 +276,13 @@ function configurar() {
   r.setColumnWidth(1, 300); r.setColumnWidth(4, 300); r.setColumnWidth(7, 160);
   try { ss.setActiveSheet(r); } catch (e) { /* fora do editor */ }
   console.log("Pronto. Planilha: " + ss.getUrl());
+}
+
+/** Libera o seu e-mail do limite de códigos por hora (rode no editor, se precisar). */
+function liberarMeuEmail() {
+  var eu = normalizarEmail(Session.getEffectiveUser().getEmail());
+  CacheService.getScriptCache().removeAll(["c:" + eu, "t:" + eu, "n:" + eu]);
+  console.log("Liberado: " + eu);
 }
 
 /** Teste rápido do envio de e-mail: rode e confira a sua caixa de entrada. */

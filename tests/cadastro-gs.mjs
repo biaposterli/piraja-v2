@@ -55,8 +55,20 @@ ok(A.abas.get("Pessoas").d.length === 2, "continua uma pessoa só");
 ok(!A.post({ acao: "acesso", email: "outra@exemplo.com", token, area: "Entero" }).ok, "token de uma pessoa não vale para outra");
 
 // limites
-for (let i = 0; i < 3; i++) A.post({ acao: "codigo", email: "maria@exemplo.com" });
-ok(!A.post({ acao: "codigo", email: "maria@exemplo.com" }).ok, "no máximo 5 códigos por hora");
+for (let i = 0; i < 10; i++) A.post({ acao: "codigo", email: "lia@exemplo.com" });
+ok(!A.post({ acao: "codigo", email: "lia@exemplo.com" }).ok, "no máximo 10 códigos por hora");
+A.ctx.Session.getEffectiveUser = () => ({ getEmail: () => "Lia@exemplo.com" });
+A.ctx.liberarMeuEmail();
+ok(A.post({ acao: "codigo", email: "lia@exemplo.com" }).ok, "liberarMeuEmail tira o limite");
+// falha ao gravar a sessão: o mesmo código continua valendo
+A.post({ acao: "codigo", email: "rui@exemplo.com" });
+const codRui = A.codigoDe("rui@exemplo.com");
+
+A.abas.get("Sessoes").d.push = () => { throw new Error("falha simulada"); };
+ok(!A.post({ acao: "verificar", email: "rui@exemplo.com", codigo: codRui }).ok, "falha ao gravar a sessão dá erro");
+delete A.abas.get("Sessoes").d.push;
+ok(A.post({ acao: "verificar", email: "rui@exemplo.com", codigo: codRui }).ok, "depois da falha, o mesmo código ainda vale");
+
 A.post({ acao: "codigo", email: "jose@exemplo.com" });
 for (let i = 0; i < 5; i++) A.post({ acao: "verificar", email: "jose@exemplo.com", codigo: "999999" === A.codigoDe("jose@exemplo.com") ? "888888" : "999999" });
 r = A.post({ acao: "verificar", email: "jose@exemplo.com", codigo: A.codigoDe("jose@exemplo.com") });

@@ -49,7 +49,7 @@ export function ambiente({ solto = false } = {}) {
     console,
     SpreadsheetApp: { getActive: () => (solto ? null : ss), openById: (id) => (id === ss.getId() ? ss : null), create: () => ss },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
-    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k), removeAll: (ks) => ks.forEach((k) => cache.delete(k)) }) },
     MailApp: { getRemainingDailyQuota: () => cota, sendEmail: (m) => { cota--; emails.push(m); } },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
     Utilities: {
